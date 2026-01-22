@@ -386,13 +386,7 @@ class PaletteEditor:
                 font=("Arial", 12, "bold")).pack(pady=10)
 
         # Scrollable content
-        self.rgb_canvas = tk.Canvas(
-            self.rgb_content_container,
-            bg="#363636",
-            highlightthickness=0
-        )
-        canvas = self.rgb_canvas
-
+        canvas = tk.Canvas(right_panel, bg="#363636", highlightthickness=0)
         scrollbar = ttk.Scrollbar(right_panel, orient="vertical", command=canvas.yview)
         scrollable_frame = tk.Frame(canvas, bg="#363636")
 
@@ -1415,7 +1409,38 @@ class LeafAnalysisTool:
                 self.rgb_label.config(text=f"RGB: {self.selected_rgb}")
                 self.point_label.config(text=f"Point: ({orig_x}, {orig_y})")
 
+                # Redraw image (this clears the canvas)
                 self.display_image_on_canvas()
+
+                # ✅ ADD THIS LINE (VERY IMPORTANT)
+                self.draw_crosshair(x, y)
+
+    def draw_crosshair(self, canvas_x, canvas_y):
+        """
+        Draws a red crosshair on the canvas at the clicked position.
+        UI-only: does not affect any image processing.
+        """
+        self.canvas.delete("selected_point")
+
+        size = 8
+
+        # Horizontal line
+        self.canvas.create_line(
+            canvas_x - size, canvas_y,
+            canvas_x + size, canvas_y,
+            fill="red",
+            width=2,
+            tags="selected_point"
+        )
+
+        # Vertical line
+        self.canvas.create_line(
+            canvas_x, canvas_y - size,
+            canvas_x, canvas_y + size,
+            fill="red",
+            width=2,
+            tags="selected_point"
+        )
 
     def zoom_in(self):
         if self.original_image:
