@@ -170,7 +170,33 @@ class PaletteEditor:
         self.window = tk.Toplevel(parent)
         self.window.title(f"Edit {palette_id}")
         self.window.geometry("1400x850")
+        self.window.minsize(1000, 600)  # Minimum size
+        self.window.resizable(True, True)  # Allow resize
+    
+        self.window.geometry("1400x850")
         self.window.configure(bg="#2b2b2b")
+        self.window.bind("<Configure>", self.on_window_resize)
+        # Load saved size if exists
+        if hasattr(PaletteEditor, 'saved_geometry'):
+            self.window.geometry(PaletteEditor.saved_geometry)
+        
+        # Keyboard shortcuts
+        self.window.bind("<Control-z>", lambda e: self.undo())
+        self.window.bind("<Control-y>", lambda e: self.redo())
+        self.window.bind("<Control-s>", lambda e: self.save_changes())
+        self.window.bind("<Control-w>", lambda e: self.window.destroy())
+        self.window.bind("<Control-plus>", lambda e: self.zoom_in())
+        self.window.bind("<Control-minus>", lambda e: self.zoom_out())
+        self.window.bind("<Control-0>", lambda e: self.zoom_reset())
+
+        # Mac shortcuts
+        self.window.bind("<Command-z>", lambda e: self.undo())
+        self.window.bind("<Command-y>", lambda e: self.redo())
+        self.window.bind("<Command-s>", lambda e: self.save_changes())
+        self.window.bind("<Command-w>", lambda e: self.window.destroy())
+        self.window.bind("<Command-plus>", lambda e: self.zoom_in())
+        self.window.bind("<Command-minus>", lambda e: self.zoom_out())
+        self.window.bind("<Command-0>", lambda e: self.zoom_reset())
 
         self.original_palette = palette_image.copy()
         self.edit_layer = Image.new('RGBA', palette_image.size, (0, 0, 0, 0))
@@ -326,12 +352,8 @@ class PaletteEditor:
         ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
 
         tk.Button(toolbar, text="💾 Save", command=self.save_changes,
-                bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
+                bg="#E3F2FD", fg="black", font=("Arial", 10, "bold"),
                 padx=15, pady=5).pack(side=tk.RIGHT, padx=5)
-
-        tk.Button(toolbar, text="❌ Cancel", command=self.window.destroy,
-                bg="#F44336", fg="white", font=("Arial", 10, "bold"),
-                padx=15, pady=5).pack(side=tk.RIGHT, padx=2)
 
         # ... rest of the setup_ui code stays the same ...
 
@@ -404,6 +426,12 @@ class PaletteEditor:
 
         # RIGHT SIDE - RGB Replacement Panel
         self.setup_rgb_panel(main_container)
+
+    def on_window_resize(self, event):
+        """Save window size when resized"""
+        if event.widget == self.window:
+            # Save geometry for next time
+            PaletteEditor.saved_geometry = self.window.geometry()
 
     def setup_rgb_panel(self, parent):
         """Setup fixed RGB replacement panel on the right"""
@@ -648,12 +676,14 @@ class PaletteEditor:
     def apply_rgb_replacement(self):
         """OPTIMIZED AND STABILIZED RGB replacement"""
         if self.selected_rgb_to_replace is None or len(self.selected_rgb_to_replace) == 0:
-            messagebox.showwarning("Error", "Please select at least one color!")
+        # Show warning in window instead of popup
+            self.info_label.config(text="⚠️ Please select at least one color!", fg="#FF5722")
             return
 
         if self.replacement_rgb is None:
-            messagebox.showwarning("Error", "Please choose a replacement color!")
+            self.info_label.config(text="⚠️ Please choose a replacement color!", fg="#FF5722")
             return
+
 
         # Create progress window
         progress_window = tk.Toplevel(self.window)
@@ -1084,10 +1114,22 @@ class PaletteEditor:
 
         if self.auto_save_manager:
             self.auto_save_manager.save_palette(f"{self.palette_id}_final", 
-                                               self.palette_image, "palettes")
+                                            self.palette_image, "palettes")
 
-        messagebox.showinfo("Success", "Changes saved successfully!")
-        self.window.destroy()
+        # Show success message WITHOUT closing window or losing focus
+        # Create custom message box that doesn't steal focus
+        msg_label = tk.Label(self.window, text="✅ Changes Saved!", 
+                            bg="#4CAF50", fg="white",
+                            font=("Arial", 12, "bold"), 
+                            padx=20, pady=10)
+        msg_label.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
+        
+        # Auto-hide after 1.5 seconds
+        self.window.after(1500, msg_label.destroy)
+        
+        # Keep focus on this window
+        self.window.focus_force()
+        
     def draw_cursor(self, canvas_x, canvas_y):
 
         self.canvas.delete("cursor")
@@ -1107,7 +1149,20 @@ class BoundaryEditor:
         self.window = tk.Toplevel(parent)
         self.window.title(f"Edit {boundary_id}")
         self.window.geometry("1200x800")
+        self.window.minsize(900, 600)
+        self.window.resizable(True, True)
         self.window.configure(bg="#2b2b2b")
+        self.window.bind("<Configure>", self.on_window_resize)
+        if hasattr(BoundaryEditor, 'saved_geometry'):
+            self.window.geometry(BoundaryEditor.saved_geometry)
+
+        # Keyboard shortcuts
+        self.window.bind("<Control-z>", lambda e: self.undo())
+        self.window.bind("<Control-y>", lambda e: self.redo())
+        self.window.bind("<Control-s>", lambda e: self.save_changes())
+        self.window.bind("<Command-z>", lambda e: self.undo())
+        self.window.bind("<Command-y>", lambda e: self.redo())
+        self.window.bind("<Command-s>", lambda e: self.save_changes())
 
         self.boundary_image = boundary_image.copy()
         self.boundary_id = boundary_id
@@ -1183,11 +1238,7 @@ class BoundaryEditor:
 
         # Preset colors
         preset_colors = [
-            ("#000000", "Black"),
-            ("#FF0000", "Red"),
-            ("#00FF00", "Green"),
-            ("#0000FF", "Blue"),
-            ("#FFFF00", "Yellow")
+            ("#000000", "Black")
         ]
 
         for color_hex, name in preset_colors:
@@ -1299,6 +1350,10 @@ class BoundaryEditor:
                                 bg="#363636", fg="#00E676", font=("Arial", 9, "bold"),
                                 anchor=tk.W)
         self.status_bar.pack(fill=tk.X, side=tk.BOTTOM)
+    
+    def on_window_resize(self, event):
+        if event.widget == self.window:
+            BoundaryEditor.saved_geometry = self.window.geometry()
 
     def select_tool(self, tool):
         self.current_tool = tool
@@ -1531,33 +1586,30 @@ class BoundaryEditor:
         self.display_canvas_image()
 
     def apply_boundary_thickness(self, thickness):
-        """Final application of thickness"""
-        img_array = np.array(self.original_for_preview)
+        """Apply thickness adjustment to boundaries"""
+        img_array = np.array(self.boundary_image)
         
-        # Find boundaries (anything not white)
-        boundary_mask = np.any(img_array < 200, axis=2)
+        boundary_mask = ~np.all(img_array > 250, axis=2)
         
         if not np.any(boundary_mask):
-            messagebox.showinfo("Info", "No boundaries detected")
+            # Show in status bar instead of popup
+            self.status_bar.config(text="⚠️ No boundaries detected to adjust", fg="#FF9800")
             return
         
-        # Create result
         result = np.ones_like(img_array) * 255
         
-        # Apply thickness
-        if thickness > 1:
-            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (thickness, thickness))
-            thick_mask = cv2.dilate(boundary_mask.astype(np.uint8), kernel, iterations=1)
-        else:
-            thick_mask = boundary_mask.astype(np.uint8)
+        kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (thickness, thickness))
+        thick_mask = cv2.dilate(boundary_mask.astype(np.uint8), kernel, iterations=1)
         
         result[thick_mask > 0] = [0, 0, 0]
         
         self.boundary_image = Image.fromarray(result)
         self.display_canvas_image()
+        self.save_to_history()
         
-        messagebox.showinfo("Success", f"✅ Boundaries adjusted to {thickness}px thickness!")
-
+        # Show success in status bar, NOT popup messagebox
+        self.status_bar.config(text=f"✅ Boundary thickness adjusted to {thickness}px", fg="#4CAF50")
+        
     def rotate_cw(self):
         self.boundary_image = self.boundary_image.rotate(-90, expand=True)
         self.display_canvas_image()
@@ -1608,10 +1660,17 @@ class BoundaryEditor:
         self.callback(self.boundary_id, self.boundary_image)
         if self.auto_save_manager:
             self.auto_save_manager.save_palette(f"{self.boundary_id}_edited", 
-                                               self.boundary_image, "boundaries")
-        messagebox.showinfo("Success", "Boundary edits saved!")
-        self.window.destroy()
-    
+                                            self.boundary_image, "boundaries")
+        
+        # Show in-window message
+        msg_label = tk.Label(self.window, text="✅ Changes Saved!", 
+                            bg="#4CAF50", fg="white",
+                            font=("Arial", 12, "bold"), 
+                            padx=20, pady=10)
+        msg_label.place(relx=0.5, rely=0.5, anchor=tk.CENTER)
+        self.window.after(1500, msg_label.destroy)
+        self.window.focus_force()
+        
     def zoom_in(self):
         self.zoom_level = min(5.0, self.zoom_level * 1.2)
         self.display_canvas_image()
@@ -1638,10 +1697,12 @@ class BoundaryEditor:
             self.boundary_image.save(save_path)
             messagebox.showinfo("Success", f"Saved to:\n{save_path}")
 
+    
+
 class LeafAnalysisTool:
     def __init__(self, root):
         self.root = root
-        self.root.title("Red Analysis")
+        self.root.title("RED")
         self.root.geometry("1600x900")
         self.root.configure(bg="#2b2b2b")
 
@@ -1680,17 +1741,17 @@ class LeafAnalysisTool:
 
         tk.Button(menu_bar, text="📁 Setup Auto-Save Folder",
                  command=self.setup_auto_save,
-                 bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                  padx=15, pady=8).pack(side=tk.LEFT, padx=10, pady=5)
 
         tk.Button(menu_bar, text="🔄 Change Save Folder",
                  command=self.change_save_folder,
-                 bg="#FF9800", fg="white", font=("Arial", 10, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                  padx=15, pady=8).pack(side=tk.LEFT, padx=5, pady=5)
 
         tk.Button(menu_bar, text="📂 Open Save Folder",
                  command=self.open_save_folder,
-                 bg="#2196F3", fg="white", font=("Arial", 10, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                  padx=15, pady=8).pack(side=tk.LEFT, padx=5, pady=5)
 
         self.auto_save_status_label = tk.Label(menu_bar, 
@@ -1788,20 +1849,20 @@ class LeafAnalysisTool:
 
         self.hand_btn = tk.Button(zoom_frame, text="✋ Hand Tool", 
                           command=self.toggle_hand_tool,
-                          bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                          bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                           padx=8, pady=4, relief=tk.RAISED)
         self.hand_btn.pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="🔍+", command=self.zoom_in_btn,
-                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="🔍-", command=self.zoom_out_btn,
-                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="1:1", command=self.zoom_reset_btn,
-                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         self.zoom_label = tk.Label(self.left_panel, text="Zoom: 100%", bg="#363636",
@@ -1811,12 +1872,12 @@ class LeafAnalysisTool:
         button_frame = tk.Frame(self.left_panel, bg="#363636")
         button_frame.pack(pady=10)
 
-        tk.Button(button_frame, text="📷 Scan", command=self.scan_leaf,
-                bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
+        tk.Button(button_frame, text="Scan", command=self.scan_leaf,
+                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                 padx=12, pady=6).pack(side=tk.LEFT, padx=5)
 
         tk.Button(button_frame, text="📂 Upload", command=self.upload_image,
-                bg="#2196F3", fg="white", font=("Arial", 10, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                 padx=12, pady=6).pack(side=tk.LEFT, padx=5)
 
         self.rgb_label = tk.Label(self.left_panel, text="RGB: Not Selected", bg="#363636",
@@ -1899,9 +1960,9 @@ class LeafAnalysisTool:
         dropdown_btn_frame.pack(fill=tk.X, padx=10, pady=5)
 
         self.color_sep_toggle_btn = tk.Button(dropdown_btn_frame, 
-                                              text="▶ Color Separation Controls (Click to Expand)",
+                                              text="▶ Color Separation Controls",
                                               command=self.toggle_color_separation_controls,
-                                              bg="#2196F3", fg="white", font=("Arial", 10, "bold"),
+                                              bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                                               anchor="w", padx=10, pady=8)
         self.color_sep_toggle_btn.pack(fill=tk.X)
 
@@ -1926,14 +1987,14 @@ class LeafAnalysisTool:
         sep_frame = tk.Frame(self.controls_frame, bg="#f0f0f0")
         sep_frame.pack(pady=8, padx=10, fill=tk.X)
 
-        tk.Button(sep_frame, text="🌍 Global Separation",
+        tk.Button(sep_frame, text=" Global Separation",
                  command=self.global_separation_tab2,
-                 bg="#FF5722", fg="white", font=("Arial", 10, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                  padx=10, pady=8).pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
 
         tk.Button(sep_frame, text="📍 Local Separation",
                  command=self.local_separation_tab2,
-                 bg="#9C27B0", fg="white", font=("Arial", 10, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                  padx=10, pady=8).pack(side=tk.LEFT, padx=3, expand=True, fill=tk.X)
 
         ttk.Separator(self.tab1, orient='horizontal').pack(fill=tk.X, padx=5, pady=10)
@@ -1947,24 +2008,24 @@ class LeafAnalysisTool:
         ops_btn_frame = tk.Frame(palette_ops_header, bg="#363636")
         ops_btn_frame.pack(side=tk.RIGHT)
 
-        tk.Button(ops_btn_frame, text="🔗 Merge Selected",
+        tk.Button(ops_btn_frame, text=" Merge Selected",
                  command=self.merge_selected_palettes,
-                 bg="#00BCD4", fg="white", font=("Arial", 8, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 8, "bold"),
                  padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
-        tk.Button(ops_btn_frame, text="🔗 Merge All",
+        tk.Button(ops_btn_frame, text="Merge All",
                  command=self.merge_all_palettes,
-                 bg="#FF9800", fg="white", font=("Arial", 8, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 8, "bold"),
                  padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
-        tk.Button(ops_btn_frame, text="⊕ XOR Selected",
+        tk.Button(ops_btn_frame, text="XOR Selected",
                  command=self.xor_selected_palettes,
-                 bg="#9C27B0", fg="white", font=("Arial", 8, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 8, "bold"),
                  padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(ops_btn_frame, text="Clear All",
                  command=self.clear_all_palettes_tab2,
-                 bg="#F44336", fg="white", font=("Arial", 8, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 8, "bold"),
                  padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         palette_container = tk.Frame(self.tab1, bg="#2b2b2b")
@@ -1998,13 +2059,6 @@ class LeafAnalysisTool:
             self.color_separation_expanded = True
 
     def setup_tab1_boundary_detection(self):
-        control_header = tk.Frame(self.tab2, bg="#FF6F00")
-        control_header.pack(fill=tk.X, padx=5, pady=5)
-
-        tk.Label(control_header, text="🔍 Leaf Boundary & Vein Extractor", 
-                bg="#FF6F00", fg="white",
-                font=("Arial", 12, "bold")).pack(pady=8)
-
         info_frame = tk.Frame(self.tab2, bg="#E3F2FD", relief=tk.RAISED, bd=2)
         info_frame.pack(fill=tk.X, padx=10, pady=5)
 
@@ -2015,30 +2069,30 @@ class LeafAnalysisTool:
         btn_frame = tk.Frame(controls_frame, bg="#f0f0f0")
         btn_frame.pack(pady=5)
 
-        tk.Button(btn_frame, text="🔍 Extract Boundaries",
+        tk.Button(btn_frame, text=" Extract Boundaries",
                 command=self.extract_boundaries_tab1,
-                bg="#FF5722", fg="white", font=("Arial", 10, "bold"),
+                bg="#F0EBEB", fg="Black", font=("Arial", 10, "bold"),
                 padx=15, pady=8).pack(side=tk.LEFT, padx=3)
 
-        tk.Button(btn_frame, text="📍 Local Extraction",
+        tk.Button(btn_frame, text=" Local Extraction",
                 command=self.local_extraction_tab1,
-                bg="#03A9F4", fg="white", font=("Arial", 10, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                 padx=15, pady=8).pack(side=tk.LEFT, padx=3)
 
         # ADD THIS BUTTON
         tk.Button(btn_frame, text="✏️ Edit Boundary",
                 command=self.edit_boundary_result_tab1,
-                bg="#9C27B0", fg="white", font=("Arial", 10, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                 padx=15, pady=8).pack(side=tk.LEFT, padx=3)
 
-        tk.Button(btn_frame, text="🔄 Reset Boundaries",
+        tk.Button(btn_frame, text="🔄 Reset ",
                 command=self.reset_boundaries_tab1,
-                bg="#FF9800", fg="white", font=("Arial", 10, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                 padx=15, pady=8).pack(side=tk.LEFT, padx=3)
 
-        tk.Button(btn_frame, text="💾 Save Result",
+        tk.Button(btn_frame, text="💾 Save ",
                 command=self.save_boundary_result_tab1,
-                bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                 padx=15, pady=8).pack(side=tk.LEFT, padx=3)
 
         ttk.Separator(self.tab2, orient='horizontal').pack(fill=tk.X, padx=5, pady=10)
