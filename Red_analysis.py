@@ -123,6 +123,7 @@ class LeafBoundaryTool:
         self.original_boundary_mask = self.boundary_mask.copy()
         self.original_boundary_img = self.boundary_img.copy()
 
+
     def extract_boundaries(self):
         gray = cv2.cvtColor(self.original, cv2.COLOR_BGR2GRAY)
         _, binary = cv2.threshold(gray, 200, 255, cv2.THRESH_BINARY_INV)
@@ -237,12 +238,47 @@ class PaletteEditor:
         tk.Label(toolbar, text="Tools:", bg="#363636", fg="#FFD700",
                 font=("Arial", 11, "bold")).pack(side=tk.LEFT, padx=10)
 
-        tools = [
-            ("✏️ Pencil", "pencil", "#030803"),
-            ("📏 Line", "line", "#9C27B0"),
-            ("🎨 Fill", "fill", "#FF9800"),
-            ("🧹 Eraser", "eraser", "#000000")
-        ]
+        # DROPDOWN MENU FOR DRAWING TOOLS
+        tools_menu_btn = tk.Menubutton(toolbar, text="🎨 Drawing Tools ▼", 
+                                    bg="#2196F3", fg="white", 
+                                    font=("Arial", 10, "bold"),
+                                    relief=tk.RAISED, padx=12, pady=6)
+        tools_menu_btn.pack(side=tk.LEFT, padx=5)
+
+        tools_menu = tk.Menu(tools_menu_btn, tearoff=0, bg="#f0f0f0", font=("Arial", 9))
+        tools_menu_btn.config(menu=tools_menu)
+
+        # Drawing tools in dropdown
+        tools_menu.add_command(label="✏️  Pencil (Freehand)", 
+                            command=lambda: self.select_tool("pencil"))
+        tools_menu.add_command(label="🖌️  Brush (Thick Freehand)", 
+                            command=lambda: self.select_tool("brush"))
+        tools_menu.add_separator()
+        tools_menu.add_command(label="📏  Straight Line", 
+                            command=lambda: self.select_tool("line"))
+        tools_menu.add_command(label="- - -  Dotted Line", 
+                            command=lambda: self.select_tool("dotted_line"))
+        tools_menu.add_separator()
+        tools_menu.add_command(label="⭕  Circle (Outline)", 
+                            command=lambda: self.select_tool("circle"))
+        tools_menu.add_command(label="⬤  Filled Circle", 
+                            command=lambda: self.select_tool("filled_circle"))
+        tools_menu.add_separator()
+        tools_menu.add_command(label="▭  Rectangle (Outline)", 
+                            command=lambda: self.select_tool("rectangle"))
+        tools_menu.add_command(label="▬  Filled Rectangle", 
+                            command=lambda: self.select_tool("filled_rectangle"))
+        tools_menu.add_separator()
+        tools_menu.add_command(label="△  Triangle (Outline)", 
+                            command=lambda: self.select_tool("triangle"))
+        tools_menu.add_command(label="▲  Filled Triangle", 
+                            command=lambda: self.select_tool("filled_triangle"))
+        tools_menu.add_separator()
+        tools_menu.add_command(label="🎨  Paint Bucket Fill", 
+                            command=lambda: self.select_tool("fill"))
+        tools_menu.add_command(label="🧹  Eraser (Hard)", 
+                            command=lambda: self.select_tool("eraser"))
+
         # Tool size control
         size_frame = tk.Frame(toolbar, bg="#363636")
         size_frame.pack(side=tk.LEFT, padx=10)
@@ -263,15 +299,9 @@ class PaletteEditor:
             highlightthickness=0
         ).pack()
 
-
-        for text, tool, color in tools:
-            btn = tk.Button(toolbar, text=text, command=lambda t=tool: self.select_tool(t),
-                          bg=color, fg="white", font=("Arial", 9, "bold"),
-                          padx=8, pady=5, relief=tk.RAISED)
-            btn.pack(side=tk.LEFT, padx=2)
-
         ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
 
+        # Color picker
         color_frame = tk.Frame(toolbar, bg="#363636")
         color_frame.pack(side=tk.LEFT, padx=5)
 
@@ -279,28 +309,31 @@ class PaletteEditor:
                 font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
 
         self.color_display = tk.Canvas(color_frame, width=30, height=25, bg="#FF0000",
-                                      relief=tk.SUNKEN, bd=2, cursor="hand2")
+                                    relief=tk.SUNKEN, bd=2, cursor="hand2")
         self.color_display.pack(side=tk.LEFT)
         self.color_display.bind("<Button-1>", self.choose_color)
 
         preset_colors = [
-            ("#000000", "Red")]
+            ("#000000", "Black")
+        ]
 
         for color_hex, name in preset_colors:
             preset_btn = tk.Button(color_frame, bg=color_hex, width=2, height=1,
-                                  relief=tk.RAISED, bd=2,
-                                  command=lambda c=color_hex: self.set_preset_color(c))
+                                relief=tk.RAISED, bd=2,
+                                command=lambda c=color_hex: self.set_preset_color(c))
             preset_btn.pack(side=tk.LEFT, padx=1)
 
         ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
 
         tk.Button(toolbar, text="💾 Save", command=self.save_changes,
-                 bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
-                 padx=15, pady=5).pack(side=tk.RIGHT, padx=5)
+                bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
+                padx=15, pady=5).pack(side=tk.RIGHT, padx=5)
 
         tk.Button(toolbar, text="❌ Cancel", command=self.window.destroy,
-                 bg="#F44336", fg="white", font=("Arial", 10, "bold"),
-                 padx=15, pady=5).pack(side=tk.RIGHT, padx=2)
+                bg="#F44336", fg="white", font=("Arial", 10, "bold"),
+                padx=15, pady=5).pack(side=tk.RIGHT, padx=2)
+
+        # ... rest of the setup_ui code stays the same ...
 
         # Canvas frame
         canvas_frame = tk.Frame(left_frame, bg="#1e1e1e", relief=tk.SUNKEN, bd=3)
@@ -831,7 +864,8 @@ class PaletteEditor:
 
         if self.current_tool == "fill":
             self.fill_enclosed_area(img_x, img_y)
-        elif self.current_tool == "line":
+        elif self.current_tool in ["line", "dotted_line", "circle", "filled_circle", 
+                                "rectangle", "filled_rectangle", "triangle", "filled_triangle"]:
             self.temp_line_start = (img_x, img_y)
         else:
             self.last_x = img_x
@@ -846,7 +880,7 @@ class PaletteEditor:
 
         img_x, img_y = self.get_canvas_coords(event.x, event.y)
 
-        if self.current_tool in ["pencil", "eraser"]:
+        if self.current_tool in ["pencil", "brush", "eraser"]:
             if self.last_x is not None and self.last_y is not None:
                 self.draw_line_on_layer(self.last_x, self.last_y, img_x, img_y)
                 self.last_x = img_x
@@ -855,35 +889,56 @@ class PaletteEditor:
 
     def on_mouse_up(self, event):
         self.canvas.delete("cursor")
+        
+        if not self.drawing:
+            return
+            
+        self.drawing = False
+        
+        img_x, img_y = self.get_canvas_coords(event.x, event.y)
+        
+        # Handle shape tools
+        if self.temp_line_start and self.current_tool in ["line", "dotted_line", "circle", "filled_circle", 
+                                                        "rectangle", "filled_rectangle", "triangle", "filled_triangle"]:
+            x1, y1 = self.temp_line_start
+            
+            if self.current_tool == "line":
+                self.draw_shape_line(x1, y1, img_x, img_y)
+            elif self.current_tool == "dotted_line":
+                self.draw_dotted_line(x1, y1, img_x, img_y)
+            elif self.current_tool == "circle":
+                self.draw_circle(x1, y1, img_x, img_y, filled=False)
+            elif self.current_tool == "filled_circle":
+                self.draw_circle(x1, y1, img_x, img_y, filled=True)
+            elif self.current_tool == "rectangle":
+                self.draw_rect(x1, y1, img_x, img_y, filled=False)
+            elif self.current_tool == "filled_rectangle":
+                self.draw_rect(x1, y1, img_x, img_y, filled=True)
+            elif self.current_tool == "triangle":
+                self.draw_triangle(x1, y1, img_x, img_y, filled=False)
+            elif self.current_tool == "filled_triangle":
+                self.draw_triangle(x1, y1, img_x, img_y, filled=True)
+                
+            self.temp_line_start = None
+        
+        self.save_to_history()
+
 
 
     def draw_line_on_layer(self, x1, y1, x2, y2):
-        draw = ImageDraw.Draw(self.edit_layer)
-        if self.current_tool == "eraser":
-            color = (0, 0, 0, 0)
-        else:
-            color = self.draw_color + (255,)
         size = self.tool_size.get()
 
         if self.current_tool == "eraser":
-            if self.hard_erase.get():
-                # HARD erase → permanently erase base image
-                base_draw = ImageDraw.Draw(self.original_palette)
-                base_draw.line(
-                    [(x1, y1), (x2, y2)],
-                    fill=(255, 255, 255),
-                    width=size
-                )
-            else:
-                # SOFT erase → erase only edit layer
-                draw = ImageDraw.Draw(self.edit_layer)
-                draw.line(
-                    [(x1, y1), (x2, y2)],
-                    fill=(0, 0, 0, 0),
-                    width=size
-                )
+            # ===== HARD ERASER (DESTROYS ORIGINAL IMAGE) =====
+            base_draw = ImageDraw.Draw(self.original_palette)
+            base_draw.line(
+                [(x1, y1), (x2, y2)],
+                fill=(255, 255, 255),  # erase to white
+                width=size
+            )
+
         else:
-            # Pencil / Line
+            # Pencil / Line tools draw on edit layer
             draw = ImageDraw.Draw(self.edit_layer)
             draw.line(
                 [(x1, y1), (x2, y2)],
@@ -891,8 +946,10 @@ class PaletteEditor:
                 width=size
             )
 
+        # Merge layers and update
         self.update_composite_image()
         self.display_canvas_image()
+
 
     def fill_enclosed_area(self, x, y):
         img_array = np.array(self.palette_image)
@@ -946,6 +1003,81 @@ class PaletteEditor:
 
         # Force garbage collection
         gc.collect()
+    
+    def draw_shape_line(self, x1, y1, x2, y2):
+        """Draw straight line"""
+        draw = ImageDraw.Draw(self.edit_layer)
+        draw.line([(x1, y1), (x2, y2)], fill=self.draw_color + (255,), width=self.tool_size.get())
+        self.update_composite_image()
+        self.display_canvas_image()
+
+    def draw_dotted_line(self, x1, y1, x2, y2):
+        """Draw dotted line"""
+        draw = ImageDraw.Draw(self.edit_layer)
+        
+        # Calculate distance and number of dots
+        distance = ((x2 - x1)**2 + (y2 - y1)**2)**0.5
+        num_dots = int(distance / 10)  # dot every 10 pixels
+        
+        if num_dots < 2:
+            num_dots = 2
+        
+        for i in range(0, num_dots + 1, 2):  # Skip every other dot
+            t = i / num_dots
+            x = int(x1 + t * (x2 - x1))
+            y = int(y1 + t * (y2 - y1))
+            
+            size = self.tool_size.get()
+            draw.ellipse([x - size//2, y - size//2, x + size//2, y + size//2], 
+                        fill=self.draw_color + (255,))
+        
+        self.update_composite_image()
+        self.display_canvas_image()
+
+    def draw_circle(self, x1, y1, x2, y2, filled=False):
+        """Draw circle from center to edge"""
+        draw = ImageDraw.Draw(self.edit_layer)
+        
+        radius = int(((x2 - x1)**2 + (y2 - y1)**2)**0.5)
+        bbox = [x1 - radius, y1 - radius, x1 + radius, y1 + radius]
+        
+        if filled:
+            draw.ellipse(bbox, fill=self.draw_color + (255,))
+        else:
+            draw.ellipse(bbox, outline=self.draw_color + (255,), width=self.tool_size.get())
+        
+        self.update_composite_image()
+        self.display_canvas_image()
+
+    def draw_rect(self, x1, y1, x2, y2, filled=False):
+        """Draw rectangle"""
+        draw = ImageDraw.Draw(self.edit_layer)
+        
+        if filled:
+            draw.rectangle([x1, y1, x2, y2], fill=self.draw_color + (255,))
+        else:
+            draw.rectangle([x1, y1, x2, y2], outline=self.draw_color + (255,), width=self.tool_size.get())
+        
+        self.update_composite_image()
+        self.display_canvas_image()
+
+    def draw_triangle(self, x1, y1, x2, y2, filled=False):
+        """Draw triangle"""
+        draw = ImageDraw.Draw(self.edit_layer)
+        
+        # Calculate third point
+        x3 = x1 - (x2 - x1)
+        y3 = y2
+        
+        points = [(x1, y1), (x2, y2), (x3, y3)]
+        
+        if filled:
+            draw.polygon(points, fill=self.draw_color + (255,))
+        else:
+            draw.polygon(points, outline=self.draw_color + (255,), width=self.tool_size.get())
+        
+        self.update_composite_image()
+        self.display_canvas_image()
 
     def save_changes(self):
         self.callback(self.palette_id, self.palette_image)
@@ -969,11 +1101,547 @@ class PaletteEditor:
             tags="cursor"
         )
 
+class BoundaryEditor:
+    """Simplified editor for boundary images with drawing tools"""
+    def __init__(self, parent, boundary_image, boundary_id, callback, auto_save_manager=None):
+        self.window = tk.Toplevel(parent)
+        self.window.title(f"Edit {boundary_id}")
+        self.window.geometry("1200x800")
+        self.window.configure(bg="#2b2b2b")
+
+        self.boundary_image = boundary_image.copy()
+        self.boundary_id = boundary_id
+        self.callback = callback
+        self.auto_save_manager = auto_save_manager
+
+        self.drawing = False
+        self.last_x = None
+        self.last_y = None
+        self.current_tool = "brush"
+        self.draw_color = (0, 0, 0)  # Black for drawing
+        self.line_width = tk.IntVar(value=2)
+        self.zoom_level = 1.0
+
+        self.history = [self.boundary_image.copy()]
+        self.history_index = 0
+        self.max_history = 20
+
+        self.temp_shape_start = None
+
+        self.setup_ui()
+        self.display_canvas_image()
+
+    def setup_ui(self):
+        # Toolbar
+        toolbar = tk.Frame(self.window, bg="#363636", relief=tk.RAISED, bd=2)
+        toolbar.pack(fill=tk.X, pady=(0, 10))
+
+        tk.Label(toolbar, text="Drawing Tools:", bg="#363636", fg="#FFD700",
+                font=("Arial", 11, "bold")).pack(side=tk.LEFT, padx=10)
+
+        # Tools
+        tools = [
+            ("🖌️ Brush", "brush", "#4CAF50"),
+            ("📏 Line", "line", "#2196F3"),
+            ("⭕ Circle", "circle", "#FF9800"),
+            ("▭ Rectangle", "rectangle", "#9C27B0"),
+            ("🧹 Eraser", "eraser", "#F44336")
+        ]
+
+        for text, tool, color in tools:
+            btn = tk.Button(toolbar, text=text, command=lambda t=tool: self.select_tool(t),
+                        bg=color, fg="white", font=("Arial", 9, "bold"),
+                        padx=8, pady=5, relief=tk.RAISED)
+            btn.pack(side=tk.LEFT, padx=2)
+
+        ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
+
+        # Line width control
+        width_frame = tk.Frame(toolbar, bg="#363636")
+        width_frame.pack(side=tk.LEFT, padx=10)
+
+        tk.Label(width_frame, text="Width:", bg="#363636", fg="white",
+                font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
+
+        tk.Scale(width_frame, from_=1, to=20, orient=tk.HORIZONTAL,
+                variable=self.line_width, bg="#363636", fg="white",
+                length=120, highlightthickness=0).pack(side=tk.LEFT)
+
+        ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
+
+        # Color picker
+        color_frame = tk.Frame(toolbar, bg="#363636")
+        color_frame.pack(side=tk.LEFT, padx=5)
+
+        tk.Label(color_frame, text="Color:", bg="#363636", fg="white",
+                font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
+
+        self.color_display = tk.Canvas(color_frame, width=30, height=25, 
+                                    bg="#000000", relief=tk.SUNKEN, bd=2, cursor="hand2")
+        self.color_display.pack(side=tk.LEFT)
+        self.color_display.bind("<Button-1>", self.choose_color)
+
+        # Preset colors
+        preset_colors = [
+            ("#000000", "Black"),
+            ("#FF0000", "Red"),
+            ("#00FF00", "Green"),
+            ("#0000FF", "Blue"),
+            ("#FFFF00", "Yellow")
+        ]
+
+        for color_hex, name in preset_colors:
+            preset_btn = tk.Button(color_frame, bg=color_hex, width=2, height=1,
+                                relief=tk.RAISED, bd=2,
+                                command=lambda c=color_hex: self.set_preset_color(c))
+            preset_btn.pack(side=tk.LEFT, padx=1)
+
+        ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
+
+        # DROPDOWN: Edit Options
+        edit_menu_btn = tk.Menubutton(toolbar, text="⚙️ Edit Options ▼", 
+                                    bg="#673AB7", fg="white", 
+                                    font=("Arial", 9, "bold"),
+                                    relief=tk.RAISED, padx=10, pady=5)
+        edit_menu_btn.pack(side=tk.LEFT, padx=5)
+
+        edit_menu = tk.Menu(edit_menu_btn, tearoff=0, bg="#f0f0f0", font=("Arial", 9))
+        edit_menu_btn.config(menu=edit_menu)
+
+        # Add thickness adjustment option
+        edit_menu.add_command(label="📏 Adjust Boundary Thickness", 
+                            command=self.adjust_boundary_thickness)
+        edit_menu.add_separator()
+        edit_menu.add_command(label="🔄 Rotate 90° CW", command=self.rotate_cw)
+        edit_menu.add_command(label="🔃 Rotate 90° CCW", command=self.rotate_ccw)
+        edit_menu.add_command(label="↔️ Flip Horizontal", command=self.flip_horizontal)
+        edit_menu.add_command(label="↕️ Flip Vertical", command=self.flip_vertical)
+
+        ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
+
+        # Cancel button (right side)
+        tk.Button(toolbar, text="❌ Cancel", command=self.window.destroy,
+                bg="#F44336", fg="white", font=("Arial", 10, "bold"),
+                padx=15, pady=5).pack(side=tk.RIGHT, padx=5)
+
+        # Canvas
+        canvas_frame = tk.Frame(self.window, bg="#1e1e1e", relief=tk.SUNKEN, bd=3)
+        canvas_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
+
+        self.canvas = tk.Canvas(canvas_frame, bg="#1e1e1e", cursor="crosshair")
+        self.canvas.pack(fill=tk.BOTH, expand=True)
+
+        self.canvas.bind("<Button-1>", self.on_mouse_down)
+        self.canvas.bind("<B1-Motion>", self.on_mouse_drag)
+        self.canvas.bind("<ButtonRelease-1>", self.on_mouse_up)
+
+        # Bottom bar
+        bottom_bar = tk.Frame(self.window, bg="#363636", relief=tk.RAISED, bd=2)
+        bottom_bar.pack(fill=tk.X, pady=(10, 0))
+
+        # LEFT: Undo/Redo
+        undo_frame = tk.Frame(bottom_bar, bg="#363636")
+        undo_frame.pack(side=tk.LEFT, padx=10, pady=5)
+
+        tk.Button(undo_frame, text="↶ Undo", command=self.undo,
+                bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                padx=10, pady=4).pack(side=tk.LEFT, padx=2)
+
+        tk.Button(undo_frame, text="↷ Redo", command=self.redo,
+                bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                padx=10, pady=4).pack(side=tk.LEFT, padx=2)
+
+        self.history_label = tk.Label(undo_frame, text="1/1", bg="#363636",
+                                    fg="#00E676", font=("Arial", 9, "bold"))
+        self.history_label.pack(side=tk.LEFT, padx=5)
+
+        # RIGHT: Zoom + Save
+        right_controls = tk.Frame(bottom_bar, bg="#363636")
+        right_controls.pack(side=tk.RIGHT, padx=10, pady=5)
+
+        # Zoom controls
+        zoom_frame = tk.Frame(right_controls, bg="#363636")
+        zoom_frame.pack(side=tk.LEFT, padx=10)
+
+        tk.Label(zoom_frame, text="Zoom:", bg="#363636", fg="#FFD700",
+                font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
+
+        tk.Button(zoom_frame, text="🔍+", command=self.zoom_in,
+                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                padx=8, pady=4).pack(side=tk.LEFT, padx=2)
+
+        tk.Button(zoom_frame, text="🔍-", command=self.zoom_out,
+                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                padx=8, pady=4).pack(side=tk.LEFT, padx=2)
+
+        tk.Button(zoom_frame, text="1:1", command=self.zoom_reset,
+                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                padx=8, pady=4).pack(side=tk.LEFT, padx=2)
+
+        self.zoom_label = tk.Label(zoom_frame, text="100%", bg="#363636",
+                                fg="#00E676", font=("Arial", 9, "bold"))
+        self.zoom_label.pack(side=tk.LEFT, padx=5)
+
+        # Save buttons
+        save_frame = tk.Frame(right_controls, bg="#363636")
+        save_frame.pack(side=tk.LEFT, padx=10)
+
+        tk.Button(save_frame, text="💾 Save to File", command=self.save_to_file,
+                bg="#2196F3", fg="white", font=("Arial", 9, "bold"),
+                padx=12, pady=5).pack(side=tk.LEFT, padx=2)
+
+        tk.Button(save_frame, text="✅ Save Changes", command=self.save_changes,
+                bg="#4CAF50", fg="white", font=("Arial", 9, "bold"),
+                padx=12, pady=5).pack(side=tk.LEFT, padx=2)
+
+        # Status
+        self.status_bar = tk.Label(self.window, text="Tool: Brush",
+                                bg="#363636", fg="#00E676", font=("Arial", 9, "bold"),
+                                anchor=tk.W)
+        self.status_bar.pack(fill=tk.X, side=tk.BOTTOM)
+
+    def select_tool(self, tool):
+        self.current_tool = tool
+        self.status_bar.config(text=f"Tool: {tool.capitalize()}")
+
+    def choose_color(self, event=None):
+        color = colorchooser.askcolor(initialcolor=self.draw_color)
+        if color[0]:
+            self.draw_color = tuple(int(c) for c in color[0])
+            self.color_display.config(bg=color[1])
+
+    def set_preset_color(self, color_hex):
+        color_hex = color_hex.lstrip('#')
+        self.draw_color = tuple(int(color_hex[i:i+2], 16) for i in (0, 2, 4))
+        self.color_display.config(bg=f"#{color_hex}")
+
+    def display_canvas_image(self):
+        display_img = self.boundary_image.copy()
+        new_size = (int(display_img.width * self.zoom_level),
+                   int(display_img.height * self.zoom_level))
+        display_img = display_img.resize(new_size, Image.Resampling.LANCZOS)
+
+        self.display_image = display_img
+        self.photo_image = ImageTk.PhotoImage(display_img)
+
+        self.canvas.delete("all")
+        self.canvas.create_image(0, 0, anchor=tk.NW, image=self.photo_image)
+        self.canvas.config(scrollregion=self.canvas.bbox(tk.ALL))
+
+    def get_canvas_coords(self, x, y):
+        img_x = int(x / self.zoom_level)
+        img_y = int(y / self.zoom_level)
+        img_x = max(0, min(self.boundary_image.width - 1, img_x))
+        img_y = max(0, min(self.boundary_image.height - 1, img_y))
+        return img_x, img_y
+
+    def on_mouse_down(self, event):
+        self.drawing = True
+        img_x, img_y = self.get_canvas_coords(event.x, event.y)
+
+        if self.current_tool in ["line", "circle", "rectangle"]:
+            self.temp_shape_start = (img_x, img_y)
+        else:
+            self.last_x = img_x
+            self.last_y = img_y
+
+    def on_mouse_drag(self, event):
+        if not self.drawing:
+            return
+
+        img_x, img_y = self.get_canvas_coords(event.x, event.y)
+
+        if self.current_tool in ["brush", "eraser"]:
+            if self.last_x is not None and self.last_y is not None:
+                self.draw_line(self.last_x, self.last_y, img_x, img_y)
+                self.last_x = img_x
+                self.last_y = img_y
+
+    def on_mouse_up(self, event):
+        if not self.drawing:
+            return
+
+        self.drawing = False
+        img_x, img_y = self.get_canvas_coords(event.x, event.y)
+
+        if self.current_tool == "line" and self.temp_shape_start:
+            self.draw_line(self.temp_shape_start[0], self.temp_shape_start[1], img_x, img_y)
+            self.temp_shape_start = None
+
+        elif self.current_tool == "circle" and self.temp_shape_start:
+            self.draw_circle(self.temp_shape_start[0], self.temp_shape_start[1], img_x, img_y)
+            self.temp_shape_start = None
+
+        elif self.current_tool == "rectangle" and self.temp_shape_start:
+            self.draw_rectangle(self.temp_shape_start[0], self.temp_shape_start[1], img_x, img_y)
+            self.temp_shape_start = None
+
+        self.save_to_history()
+
+    def draw_line(self, x1, y1, x2, y2):
+        draw = ImageDraw.Draw(self.boundary_image)
+        color = (255, 255, 255) if self.current_tool == "eraser" else self.draw_color
+        draw.line([(x1, y1), (x2, y2)], fill=color, width=self.line_width.get())
+        self.display_canvas_image()
+
+    def draw_circle(self, x1, y1, x2, y2):
+        draw = ImageDraw.Draw(self.boundary_image)
+        radius = int(((x2 - x1)**2 + (y2 - y1)**2)**0.5)
+        bbox = [x1 - radius, y1 - radius, x1 + radius, y1 + radius]
+        draw.ellipse(bbox, outline=self.draw_color, width=self.line_width.get())
+        self.display_canvas_image()
+
+    def draw_rectangle(self, x1, y1, x2, y2):
+        draw = ImageDraw.Draw(self.boundary_image)
+        draw.rectangle([x1, y1, x2, y2], outline=self.draw_color, width=self.line_width.get())
+        self.display_canvas_image()
+
+    def undo(self):
+        if self.history_index > 0:
+            self.history_index -= 1
+            self.boundary_image = self.history[self.history_index].copy()
+            self.display_canvas_image()
+            self.update_history_label()
+
+    def redo(self):
+        if self.history_index < len(self.history) - 1:
+            self.history_index += 1
+            self.boundary_image = self.history[self.history_index].copy()
+            self.display_canvas_image()
+            self.update_history_label()
+
+    def save_to_history(self):
+        self.history = self.history[:self.history_index + 1]
+        self.history.append(self.boundary_image.copy())
+        if len(self.history) > self.max_history:
+            self.history.pop(0)
+        else:
+            self.history_index += 1
+        self.update_history_label()
+
+    def update_history_label(self):
+        self.history_label.config(text=f"{self.history_index + 1}/{len(self.history)}")
+
+    def adjust_boundary_thickness(self):
+        """Open dialog with live preview slider to adjust boundary thickness"""
+        dialog = tk.Toplevel(self.window)
+        dialog.title("Adjust Boundary Thickness")
+        dialog.geometry("450x300")
+        dialog.configure(bg="#2b2b2b")
+        dialog.transient(self.window)
+        dialog.grab_set()
+
+        # Store original for preview
+        self.original_for_preview = self.boundary_image.copy()
+
+        tk.Label(dialog, text="🔍 Boundary Thickness Adjustment", 
+                bg="#2b2b2b", fg="#FFD700",
+                font=("Arial", 13, "bold")).pack(pady=15)
+
+        info_label = tk.Label(dialog, 
+                            text="Make extracted boundaries (black lines) thicker or thinner\nMove slider to see live preview",
+                            bg="#2b2b2b", fg="white",
+                            font=("Arial", 9), justify=tk.CENTER)
+        info_label.pack(pady=5)
+
+        # Slider frame
+        slider_frame = tk.Frame(dialog, bg="#2b2b2b")
+        slider_frame.pack(pady=20, padx=30, fill=tk.X)
+
+        tk.Label(slider_frame, text="Boundary Thickness:", bg="#2b2b2b", fg="white",
+                font=("Arial", 11, "bold")).pack(anchor=tk.W, pady=5)
+
+        thickness_var = tk.IntVar(value=1)
+
+        thickness_slider = tk.Scale(
+            slider_frame,
+            from_=1,
+            to=15,
+            orient=tk.HORIZONTAL,
+            variable=thickness_var,
+            bg="#2b2b2b",
+            fg="white",
+            font=("Arial", 10, "bold"),
+            length=350,
+            highlightthickness=0,
+            command=lambda v: self.preview_boundary_thickness(int(v))
+        )
+        thickness_slider.pack(fill=tk.X, pady=5)
+
+        value_label = tk.Label(slider_frame, text=f"📏 Current: {thickness_var.get()}px",
+                            bg="#2b2b2b", fg="#00E676",
+                            font=("Arial", 10, "bold"))
+        value_label.pack(pady=8)
+
+        def update_label(*args):
+            value_label.config(text=f"📏 Current: {thickness_var.get()}px")
+
+        thickness_var.trace_add("write", update_label)
+
+        # Buttons
+        btn_frame = tk.Frame(dialog, bg="#2b2b2b")
+        btn_frame.pack(pady=20)
+
+        def apply_and_close():
+            thickness = thickness_var.get()
+            self.apply_boundary_thickness(thickness)
+            self.save_to_history()
+            dialog.destroy()
+
+        def cancel_and_close():
+            # Restore original image
+            self.boundary_image = self.original_for_preview.copy()
+            self.display_canvas_image()
+            dialog.destroy()
+
+        tk.Button(btn_frame, text="✅ Apply Changes", command=apply_and_close,
+                bg="#4CAF50", fg="white", font=("Arial", 11, "bold"),
+                padx=25, pady=8).pack(side=tk.LEFT, padx=5)
+
+        tk.Button(btn_frame, text="❌ Cancel", command=cancel_and_close,
+                bg="#F44336", fg="white", font=("Arial", 11, "bold"),
+                padx=25, pady=8).pack(side=tk.LEFT, padx=5)
+
+    def preview_boundary_thickness(self, thickness):
+        """Live preview of thickness adjustment"""
+        img_array = np.array(self.original_for_preview)
+        
+        # Find black/dark pixels (boundaries)
+        # Anything darker than 200 is considered a boundary
+        boundary_mask = np.any(img_array < 200, axis=2)
+        
+        if not np.any(boundary_mask):
+            return
+        
+        # Create white background
+        result = np.ones_like(img_array) * 255
+        
+        # Thicken the boundaries
+        if thickness > 1:
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (thickness, thickness))
+            thick_mask = cv2.dilate(boundary_mask.astype(np.uint8), kernel, iterations=1)
+        else:
+            thick_mask = boundary_mask.astype(np.uint8)
+        
+        # Apply black to boundaries
+        result[thick_mask > 0] = [0, 0, 0]
+        
+        # Update display
+        self.boundary_image = Image.fromarray(result)
+        self.display_canvas_image()
+
+    def apply_boundary_thickness(self, thickness):
+        """Final application of thickness"""
+        img_array = np.array(self.original_for_preview)
+        
+        # Find boundaries (anything not white)
+        boundary_mask = np.any(img_array < 200, axis=2)
+        
+        if not np.any(boundary_mask):
+            messagebox.showinfo("Info", "No boundaries detected")
+            return
+        
+        # Create result
+        result = np.ones_like(img_array) * 255
+        
+        # Apply thickness
+        if thickness > 1:
+            kernel = cv2.getStructuringElement(cv2.MORPH_ELLIPSE, (thickness, thickness))
+            thick_mask = cv2.dilate(boundary_mask.astype(np.uint8), kernel, iterations=1)
+        else:
+            thick_mask = boundary_mask.astype(np.uint8)
+        
+        result[thick_mask > 0] = [0, 0, 0]
+        
+        self.boundary_image = Image.fromarray(result)
+        self.display_canvas_image()
+        
+        messagebox.showinfo("Success", f"✅ Boundaries adjusted to {thickness}px thickness!")
+
+    def rotate_cw(self):
+        self.boundary_image = self.boundary_image.rotate(-90, expand=True)
+        self.display_canvas_image()
+        self.save_to_history()
+
+    def rotate_ccw(self):
+        self.boundary_image = self.boundary_image.rotate(90, expand=True)
+        self.display_canvas_image()
+        self.save_to_history()
+
+    def flip_horizontal(self):
+        self.boundary_image = self.boundary_image.transpose(Image.FLIP_LEFT_RIGHT)
+        self.display_canvas_image()
+        self.save_to_history()
+
+    def flip_vertical(self):
+        self.boundary_image = self.boundary_image.transpose(Image.FLIP_TOP_BOTTOM)
+        self.display_canvas_image()
+        self.save_to_history()
+
+    def zoom_in(self):
+        self.zoom_level = min(5.0, self.zoom_level * 1.2)
+        self.display_canvas_image()
+        self.zoom_label.config(text=f"{int(self.zoom_level * 100)}%")
+
+    def zoom_out(self):
+        self.zoom_level = max(0.2, self.zoom_level / 1.2)
+        self.display_canvas_image()
+        self.zoom_label.config(text=f"{int(self.zoom_level * 100)}%")
+
+    def zoom_reset(self):
+        self.zoom_level = 1.0
+        self.display_canvas_image()
+        self.zoom_label.config(text="100%")
+
+    def save_to_file(self):
+        from datetime import datetime
+        save_path = filedialog.asksaveasfilename(
+            defaultextension=".png",
+            initialfile=f"{self.boundary_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png",
+            filetypes=[("PNG Image", "*.png"), ("JPEG Image", "*.jpg")]
+        )
+        if save_path:
+            self.boundary_image.save(save_path)
+            messagebox.showinfo("Success", f"Saved to:\n{save_path}")
+
+    def save_changes(self):
+        self.callback(self.boundary_id, self.boundary_image)
+        if self.auto_save_manager:
+            self.auto_save_manager.save_palette(f"{self.boundary_id}_edited", 
+                                               self.boundary_image, "boundaries")
+        messagebox.showinfo("Success", "Boundary edits saved!")
+        self.window.destroy()
+    
+    def zoom_in(self):
+        self.zoom_level = min(5.0, self.zoom_level * 1.2)
+        self.display_canvas_image()
+        self.zoom_label.config(text=f"{int(self.zoom_level * 100)}%")
+
+    def zoom_out(self):
+        self.zoom_level = max(0.2, self.zoom_level / 1.2)
+        self.display_canvas_image()
+        self.zoom_label.config(text=f"{int(self.zoom_level * 100)}%")
+
+    def zoom_reset(self):
+        self.zoom_level = 1.0
+        self.display_canvas_image()
+        self.zoom_label.config(text="100%")
+
+    def save_to_file(self):
+        from datetime import datetime
+        save_path = filedialog.asksaveasfilename(
+            defaultextension=".png",
+            initialfile=f"{self.boundary_id}_{datetime.now().strftime('%Y%m%d_%H%M%S')}.png",
+            filetypes=[("PNG Image", "*.png"), ("JPEG Image", "*.jpg")]
+        )
+        if save_path:
+            self.boundary_image.save(save_path)
+            messagebox.showinfo("Success", f"Saved to:\n{save_path}")
 
 class LeafAnalysisTool:
     def __init__(self, root):
         self.root = root
-        self.root.title("Leaf Analysis Tool - Optimized & Stable")
+        self.root.title("Red Analysis")
         self.root.geometry("1600x900")
         self.root.configure(bg="#2b2b2b")
 
@@ -985,6 +1653,13 @@ class LeafAnalysisTool:
         self.selected_point = None
         self.selected_rgb = None
 
+        self.pan_mode = False
+        self.pan_start_x = 0
+        self.pan_start_y = 0
+
+        self.palettes_tab2 = {}
+        self.palette_counter_tab2 = 0
+
         self.palettes_tab2 = {}
         self.palette_counter_tab2 = 0
         self.current_palette_id_tab2 = None
@@ -995,8 +1670,6 @@ class LeafAnalysisTool:
         self.boundary_tool = None
         self.boundary_canvas = None
         self.boundary_photo = None
-
-
 
         self.setup_ui()
 
@@ -1079,50 +1752,149 @@ class LeafAnalysisTool:
         canvas_frame = tk.Frame(self.left_panel, bg="#363636")
         canvas_frame.pack(padx=10, pady=5)
 
-        self.canvas = tk.Canvas(canvas_frame, bg="#1e1e1e", width=450, height=400)
-        self.canvas.pack()
+        # ADD SCROLLBARS for panning
+        v_scrollbar = tk.Scrollbar(canvas_frame, orient=tk.VERTICAL)
+        h_scrollbar = tk.Scrollbar(canvas_frame, orient=tk.HORIZONTAL)
+
+        self.canvas = tk.Canvas(canvas_frame, bg="#1e1e1e", width=450, height=400,
+                            yscrollcommand=v_scrollbar.set,
+                            xscrollcommand=h_scrollbar.set)
+        
+        v_scrollbar.config(command=self.canvas.yview)
+        h_scrollbar.config(command=self.canvas.xview)
+
+        # Grid layout for scrollbars
+        self.canvas.grid(row=0, column=0, sticky="nsew")
+        v_scrollbar.grid(row=0, column=1, sticky="ns")
+        h_scrollbar.grid(row=1, column=0, sticky="ew")
+
+        canvas_frame.grid_rowconfigure(0, weight=1)
+        canvas_frame.grid_columnconfigure(0, weight=1)
+
         self.canvas.bind("<Button-1>", self.on_image_click)
 
         # Mouse wheel zoom
-        self.canvas.bind("<MouseWheel>", self.on_mouse_zoom)   # Windows / macOS
-        self.canvas.bind("<Button-4>", self.on_mouse_zoom)     # Linux zoom in
-        self.canvas.bind("<Button-5>", self.on_mouse_zoom)     # Linux zoom out
-
+        self.canvas.bind("<MouseWheel>", self.on_canvas_mousewheel)
+        self.canvas.bind("<Button-4>", self.on_canvas_mousewheel)
+        self.canvas.bind("<Button-5>", self.on_canvas_mousewheel)
+        
+        # NEW: Hand tool drag bindings
+        self.canvas.bind("<ButtonPress-1>", self.on_canvas_press)
+        self.canvas.bind("<B1-Motion>", self.on_canvas_motion)
+        self.canvas.bind("<ButtonRelease-1>", self.on_canvas_release)
 
         zoom_frame = tk.Frame(self.left_panel, bg="#363636")
         zoom_frame.pack(pady=5)
 
+        self.hand_btn = tk.Button(zoom_frame, text="✋ Hand Tool", 
+                          command=self.toggle_hand_tool,
+                          bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                          padx=8, pady=4, relief=tk.RAISED)
+        self.hand_btn.pack(side=tk.LEFT, padx=2)
+
+        tk.Button(zoom_frame, text="🔍+", command=self.zoom_in_btn,
+                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                padx=8, pady=4).pack(side=tk.LEFT, padx=2)
+
+        tk.Button(zoom_frame, text="🔍-", command=self.zoom_out_btn,
+                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                padx=8, pady=4).pack(side=tk.LEFT, padx=2)
+
+        tk.Button(zoom_frame, text="1:1", command=self.zoom_reset_btn,
+                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         self.zoom_label = tk.Label(self.left_panel, text="Zoom: 100%", bg="#363636",
-                                   fg="#00E676", font=("Arial", 10, "bold"))
+                                fg="#00E676", font=("Arial", 10, "bold"))
         self.zoom_label.pack(pady=2)
 
         button_frame = tk.Frame(self.left_panel, bg="#363636")
         button_frame.pack(pady=10)
 
         tk.Button(button_frame, text="📷 Scan", command=self.scan_leaf,
-                 bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
-                 padx=12, pady=6).pack(side=tk.LEFT, padx=5)
+                bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
+                padx=12, pady=6).pack(side=tk.LEFT, padx=5)
 
-        tk.Button(button_frame, text="📁 Upload", command=self.upload_image,
-                 bg="#2196F3", fg="white", font=("Arial", 10, "bold"),
-                 padx=12, pady=6).pack(side=tk.LEFT, padx=5)
+        tk.Button(button_frame, text="📂 Upload", command=self.upload_image,
+                bg="#2196F3", fg="white", font=("Arial", 10, "bold"),
+                padx=12, pady=6).pack(side=tk.LEFT, padx=5)
 
         self.rgb_label = tk.Label(self.left_panel, text="RGB: Not Selected", bg="#363636",
-                                 fg="#FFD700", font=("Arial", 11, "bold"))
+                                fg="#FFD700", font=("Arial", 11, "bold"))
         self.rgb_label.pack(pady=3)
 
         self.point_label = tk.Label(self.left_panel, text="Point: Not Selected", bg="#363636",
-                                   fg="#00E676", font=("Arial", 10, "bold"))
+                                fg="#00E676", font=("Arial", 10, "bold"))
         self.point_label.pack(pady=2)
 
+    def on_canvas_mousewheel(self, event):
+        if self.original_image is None:
+            return
+
+        # Get mouse position BEFORE zoom
+        canvas_x = self.canvas.canvasx(event.x)
+        canvas_y = self.canvas.canvasy(event.y)
+
+        # Calculate position in original image coordinates
+        old_img_x = canvas_x / self.zoom_level
+        old_img_y = canvas_y / self.zoom_level
+
+        # Zoom direction
+        old_zoom = self.zoom_level
+        if event.delta > 0 or event.num == 4:
+            self.zoom_level *= 1.2
+        else:
+            self.zoom_level /= 1.2
+
+        # Clamp
+        self.zoom_level = max(0.2, min(self.zoom_level, 5.0))
+
+        # Redraw
+        self.display_image_on_canvas()
+
+        # Calculate new position after zoom
+        new_canvas_x = old_img_x * self.zoom_level
+        new_canvas_y = old_img_y * self.zoom_level
+
+        # Adjust scroll to keep mouse position centered
+        canvas_width = self.canvas.winfo_width()
+        canvas_height = self.canvas.winfo_height()
+
+        scroll_x = (new_canvas_x - event.x) / (self.original_image.width * self.zoom_level)
+        scroll_y = (new_canvas_y - event.y) / (self.original_image.height * self.zoom_level)
+
+        self.canvas.xview_moveto(max(0, min(1, scroll_x)))
+        self.canvas.yview_moveto(max(0, min(1, scroll_y)))
+
+    def zoom_in_btn(self):
+        if self.original_image is None:
+            return
+        self.zoom_level *= 1.3
+        self.zoom_level = min(5.0, self.zoom_level)
+        self.display_image_on_canvas()
+
+    def zoom_out_btn(self):
+        if self.original_image is None:
+            return
+        self.zoom_level /= 1.3
+        self.zoom_level = max(0.2, self.zoom_level)
+        self.display_image_on_canvas()
+
+    def zoom_reset_btn(self):
+        if self.original_image is None:
+            return
+        self.zoom_level = 1.0
+        self.display_image_on_canvas()
+        self.canvas.xview_moveto(0)
+        self.canvas.yview_moveto(0)
+
+    def start_pan(self, event):
+        self.canvas.scan_mark(event.x, event.y)
+
+    def pan_image(self, event):
+        self.canvas.scan_dragto(event.x, event.y, gain=1)
+
     def setup_tab2_color_separation(self):
-        control_header = tk.Frame(self.tab1, bg="#4CAF50")
-        control_header.pack(fill=tk.X, padx=5, pady=5)
-
-        tk.Label(control_header, text="🎨 Color-Based Separation", bg="#4CAF50", fg="white",
-                font=("Arial", 12, "bold")).pack(pady=8)
-
         dropdown_btn_frame = tk.Frame(self.tab1, bg="#f0f0f0")
         dropdown_btn_frame.pack(fill=tk.X, padx=10, pady=5)
 
@@ -1236,14 +2008,6 @@ class LeafAnalysisTool:
         info_frame = tk.Frame(self.tab2, bg="#E3F2FD", relief=tk.RAISED, bd=2)
         info_frame.pack(fill=tk.X, padx=10, pady=5)
 
-        info_text = ("📝 WORKFLOW:\n" +
-                    "1. Upload scanned leaf image\n" +
-                    "2. Click 'Extract Boundaries' to get outer boundary\n" +
-                    "3. Click on LEFT ORIGINAL IMAGE on vein/midrib/stem\n" +
-                    "4. Click 'Local Extraction' to add that structure to boundary\n" +
-                    "5. Repeat steps 3-4, then Save Result")
-        tk.Label(info_frame, text=info_text, bg="#E3F2FD", fg="#000000",
-                font=("Arial", 9), justify=tk.LEFT).pack(pady=10, padx=10)
 
         controls_frame = tk.Frame(self.tab2, bg="#f0f0f0")
         controls_frame.pack(fill=tk.X, padx=10, pady=10)
@@ -1252,24 +2016,30 @@ class LeafAnalysisTool:
         btn_frame.pack(pady=5)
 
         tk.Button(btn_frame, text="🔍 Extract Boundaries",
-                 command=self.extract_boundaries_tab1,
-                 bg="#FF5722", fg="white", font=("Arial", 10, "bold"),
-                 padx=15, pady=8).pack(side=tk.LEFT, padx=3)
+                command=self.extract_boundaries_tab1,
+                bg="#FF5722", fg="white", font=("Arial", 10, "bold"),
+                padx=15, pady=8).pack(side=tk.LEFT, padx=3)
 
         tk.Button(btn_frame, text="📍 Local Extraction",
-                 command=self.local_extraction_tab1,
-                 bg="#03A9F4", fg="white", font=("Arial", 10, "bold"),
-                 padx=15, pady=8).pack(side=tk.LEFT, padx=3)
+                command=self.local_extraction_tab1,
+                bg="#03A9F4", fg="white", font=("Arial", 10, "bold"),
+                padx=15, pady=8).pack(side=tk.LEFT, padx=3)
+
+        # ADD THIS BUTTON
+        tk.Button(btn_frame, text="✏️ Edit Boundary",
+                command=self.edit_boundary_result_tab1,
+                bg="#9C27B0", fg="white", font=("Arial", 10, "bold"),
+                padx=15, pady=8).pack(side=tk.LEFT, padx=3)
 
         tk.Button(btn_frame, text="🔄 Reset Boundaries",
-                 command=self.reset_boundaries_tab1,
-                 bg="#9C27B0", fg="white", font=("Arial", 10, "bold"),
-                 padx=15, pady=8).pack(side=tk.LEFT, padx=3)
+                command=self.reset_boundaries_tab1,
+                bg="#FF9800", fg="white", font=("Arial", 10, "bold"),
+                padx=15, pady=8).pack(side=tk.LEFT, padx=3)
 
         tk.Button(btn_frame, text="💾 Save Result",
-                 command=self.save_boundary_result_tab1,
-                 bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
-                 padx=15, pady=8).pack(side=tk.LEFT, padx=3)
+                command=self.save_boundary_result_tab1,
+                bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
+                padx=15, pady=8).pack(side=tk.LEFT, padx=3)
 
         ttk.Separator(self.tab2, orient='horizontal').pack(fill=tk.X, padx=5, pady=10)
 
@@ -1323,97 +2093,118 @@ class LeafAnalysisTool:
         if self.original_image:
             img_copy = self.original_image.copy()
 
-            new_size = (int(img_copy.width * self.zoom_level),
-                       int(img_copy.height * self.zoom_level))
-            img_copy = img_copy.resize(new_size, Image.Resampling.LANCZOS)
+            # Apply zoom
+            new_width = int(img_copy.width * self.zoom_level)
+            new_height = int(img_copy.height * self.zoom_level)
+            img_copy = img_copy.resize((new_width, new_height), Image.Resampling.LANCZOS)
 
+            # Draw crosshair at correct zoomed position
             if self.selected_point:
                 draw = ImageDraw.Draw(img_copy)
-                x, y = self.selected_point
+                orig_x, orig_y = self.selected_point
 
-                x_scaled = int(x * self.zoom_level)
-                y_scaled = int(y * self.zoom_level)
+                # Scale point to zoomed coordinates
+                x_scaled = int(orig_x * self.zoom_level)
+                y_scaled = int(orig_y * self.zoom_level)
 
                 pointer_size = 12
-                circle_radius = 6
                 line_width = 2
 
-                '''Horizontal line
+                # Draw crosshair
                 draw.line(
                     [(x_scaled - pointer_size, y_scaled),
                     (x_scaled + pointer_size, y_scaled)],
-                    fill='red',
-                    width=line_width
+                    fill='red', width=line_width
                 )
-
-                # Vertical line
                 draw.line(
                     [(x_scaled, y_scaled - pointer_size),
                     (x_scaled, y_scaled + pointer_size)],
-                    fill='red',
-                    width=line_width
+                    fill='red', width=line_width
                 )
 
-                # Center circle
-                draw.ellipse(
-                    [(x_scaled - circle_radius, y_scaled - circle_radius),
-                    (x_scaled + circle_radius, y_scaled + circle_radius)],
-                    outline='yellow',
-                    width=2
-                )'''
-
-
-            img_copy.thumbnail((430, 380), Image.Resampling.LANCZOS)
-
+            # Display
             self.display_image = img_copy
             self.photo_image = ImageTk.PhotoImage(img_copy)
 
             self.canvas.delete("all")
-            self.canvas.create_image(225, 200, image=self.photo_image)
+            self.canvas.create_image(0, 0, anchor=tk.NW, image=self.photo_image)
+            self.canvas.config(scrollregion=(0, 0, new_width, new_height))
 
             self.zoom_label.config(text=f"Zoom: {int(self.zoom_level * 100)}%")
 
+    def toggle_hand_tool(self):
+        """Toggle hand tool on/off"""
+        self.pan_mode = not self.pan_mode
+        
+        if self.pan_mode:
+            self.hand_btn.config(bg="#4CAF50", relief=tk.SUNKEN, text="✋ Hand ON")
+            self.canvas.config(cursor="fleur")  # Hand cursor
+        else:
+            self.hand_btn.config(bg="#607D8B", relief=tk.RAISED, text="✋ Hand Tool")
+            self.canvas.config(cursor="crosshair")
+
+    def on_canvas_press(self, event):
+        """Handle mouse press - either pan or select point"""
+        if self.pan_mode:
+            # Start panning
+            self.canvas.scan_mark(event.x, event.y)
+            self.pan_start_x = event.x
+            self.pan_start_y = event.y
+        else:
+            # Select point (existing functionality)
+            self.on_image_click(event)
+
+    def on_canvas_motion(self, event):
+        """Handle mouse drag - pan if hand tool active"""
+        if self.pan_mode and self.original_image:
+            self.canvas.scan_dragto(event.x, event.y, gain=1)
+
+    def on_canvas_release(self, event):
+        """Handle mouse release"""
+        pass  # Nothing needed here for now
+
     def on_image_click(self, event):
-        if self.original_image is None:
+        """Select point and get RGB (only when hand tool is OFF)"""
+        if self.original_image is None or self.pan_mode:
             return
 
-        x, y = event.x, event.y
-        canvas_width = self.canvas.winfo_width()
-        canvas_height = self.canvas.winfo_height()
+        if self.display_image is None:
+            return
 
-        if self.display_image:
-            img_width, img_height = self.display_image.size
-            x_offset = (canvas_width - img_width) // 2
-            y_offset = (canvas_height - img_height) // 2
-            img_x = x - x_offset
-            img_y = y - y_offset
+        # Get click position on canvas (accounting for scroll)
+        canvas_x = self.canvas.canvasx(event.x)
+        canvas_y = self.canvas.canvasy(event.y)
 
-            if 0 <= img_x < img_width and 0 <= img_y < img_height:
-                scale_x = self.original_image.width / (img_width / self.zoom_level)
-                scale_y = self.original_image.height / (img_height / self.zoom_level)
+        # Get display image dimensions
+        display_width = int(self.original_image.width * self.zoom_level)
+        display_height = int(self.original_image.height * self.zoom_level)
 
-                orig_x = int((img_x / self.zoom_level) * scale_x)
-                orig_y = int((img_y / self.zoom_level) * scale_y)
+        # Check if click is within image bounds
+        if canvas_x < 0 or canvas_x >= display_width or canvas_y < 0 or canvas_y >= display_height:
+            return
 
-                orig_x = max(0, min(self.original_image.width - 1, orig_x))
-                orig_y = max(0, min(self.original_image.height - 1, orig_y))
+        # Convert to original image coordinates
+        orig_x = int(canvas_x / self.zoom_level)
+        orig_y = int(canvas_y / self.zoom_level)
 
-                self.selected_point = (orig_x, orig_y)
+        # Clamp to image bounds
+        orig_x = max(0, min(self.original_image.width - 1, orig_x))
+        orig_y = max(0, min(self.original_image.height - 1, orig_y))
 
-                pixel = self.original_image.getpixel((orig_x, orig_y))
-                if isinstance(pixel, int):
-                    self.selected_rgb = (pixel, pixel, pixel)
-                else:
-                    self.selected_rgb = pixel[:3]
+        self.selected_point = (orig_x, orig_y)
 
-                self.rgb_label.config(text=f"RGB: {self.selected_rgb}")
-                self.point_label.config(text=f"Point: ({orig_x}, {orig_y})")
+        # Get pixel color
+        pixel = self.original_image.getpixel((orig_x, orig_y))
+        if isinstance(pixel, int):
+            self.selected_rgb = (pixel, pixel, pixel)
+        else:
+            self.selected_rgb = pixel[:3]
 
-                # Redraw image (this clears the canvas)
-                self.display_image_on_canvas()
+        self.rgb_label.config(text=f"RGB: {self.selected_rgb}")
+        self.point_label.config(text=f"Point: ({orig_x}, {orig_y})")
 
-                # ✅ ADD THIS LINE (VERY IMPORTANT)
-                self.draw_crosshair(x, y)
+        # Redraw image with crosshair
+        self.display_image_on_canvas()
 
     def draw_crosshair(self, canvas_x, canvas_y):
         """
@@ -1441,22 +2232,7 @@ class LeafAnalysisTool:
             width=2,
             tags="selected_point"
         )
-
-    def zoom_in(self):
-        if self.original_image:
-            self.zoom_level = min(3.0, self.zoom_level + 0.25)
-            self.display_image_on_canvas()
-
-    def zoom_out(self):
-        if self.original_image:
-            self.zoom_level = max(0.5, self.zoom_level - 0.25)
-            self.display_image_on_canvas()
-
-    def zoom_reset(self):
-        if self.original_image:
-            self.zoom_level = 1.0
-            self.display_image_on_canvas()
-
+    
     def update_threshold_tab2(self, value):
         self.threshold_tab2 = int(float(value))
         self.threshold_label_tab2.config(text=f"Value: {self.threshold_tab2}")
@@ -1787,11 +2563,32 @@ class LeafAnalysisTool:
                                                      cv2.cvtColor(self.boundary_tool.boundary_img, cv2.COLOR_RGB2BGR))
 
             messagebox.showinfo("Success", f"✅ Saved to:\n{save_path}")
+    def edit_boundary_result_tab1(self):
+        """Open boundary image in editor"""
+        if self.boundary_tool is None:
+            messagebox.showwarning("Error", "Extract boundaries first.")
+            return
+        
+        boundary_img_pil = Image.fromarray(self.boundary_tool.boundary_img)
+        
+        editor = BoundaryEditor(
+            self.root, 
+            boundary_img_pil, 
+            "Boundary_Edit",
+            lambda pid, img: self.update_boundary_from_editor(pid, img),
+            self.auto_save_manager
+        )
+
+    def update_boundary_from_editor(self, boundary_id, updated_image):
+        """Update boundary display after editing"""
+        self.boundary_tool.boundary_img = np.array(updated_image)
+        self.update_boundary_display_tab1()
+        messagebox.showinfo("Success", "Boundary updated!")
     def on_mouse_zoom(self, event):
         if self.original_image is None:
             return
 
-    # Zoom direction
+        # Zoom direction
         if event.delta > 0 or event.num == 4:
             self.zoom_level *= 1.1
         else:
@@ -1801,7 +2598,6 @@ class LeafAnalysisTool:
         self.zoom_level = max(0.2, min(self.zoom_level, 5.0))
 
         self.display_image_on_canvas()
-
 
 
 def main():
