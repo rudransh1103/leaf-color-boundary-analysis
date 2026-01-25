@@ -169,8 +169,8 @@ class PaletteEditor:
     def __init__(self, parent, palette_image, palette_id, callback, auto_save_manager=None):
         self.window = tk.Toplevel(parent)
         self.window.title(f"Edit {palette_id}")
-        self.window.geometry("1400x850")
-        self.window.minsize(1000, 600)  # Minimum size
+        self.window.geometry("1100x850")
+        self.window.minsize(900, 600)  # Minimum size
         self.window.resizable(True, True)  # Allow resize
     
         self.window.geometry("1400x850")
@@ -354,8 +354,11 @@ class PaletteEditor:
         tk.Button(toolbar, text="💾 Save", command=self.save_changes,
                 bg="#E3F2FD", fg="black", font=("Arial", 10, "bold"),
                 padx=15, pady=5).pack(side=tk.RIGHT, padx=5)
+        
+        tk.Button(toolbar, text="❌ Cancel", command=self.window.destroy,
+                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
+                padx=15, pady=5).pack(side=tk.RIGHT, padx=5)
 
-        # ... rest of the setup_ui code stays the same ...
 
         # Canvas frame
         canvas_frame = tk.Frame(left_frame, bg="#1e1e1e", relief=tk.SUNKEN, bd=3)
@@ -384,11 +387,11 @@ class PaletteEditor:
                 font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
 
         tk.Button(undo_frame, text="↶ Undo", command=self.undo,
-                 bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                  padx=10, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(undo_frame, text="↷ Redo", command=self.redo,
-                 bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                  padx=10, pady=4).pack(side=tk.LEFT, padx=2)
 
         self.history_label = tk.Label(undo_frame, text="1/1", bg="#363636",
@@ -404,15 +407,15 @@ class PaletteEditor:
         self.zoom_label.pack(side=tk.RIGHT, padx=5)
 
         tk.Button(zoom_frame, text="1:1", command=self.zoom_reset,
-                 bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                  padx=8, pady=4).pack(side=tk.RIGHT, padx=2)
 
         tk.Button(zoom_frame, text="🔍-", command=self.zoom_out,
-                 bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                  padx=8, pady=4).pack(side=tk.RIGHT, padx=2)
 
         tk.Button(zoom_frame, text="🔍+", command=self.zoom_in,
-                 bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                  padx=8, pady=4).pack(side=tk.RIGHT, padx=2)
 
         tk.Label(zoom_frame, text="Zoom:", bg="#363636", fg="#FFD700",
@@ -444,7 +447,7 @@ class PaletteEditor:
         header.pack(fill=tk.X)
         tk.Label(header, text="🔄 RGB Color Replacement", 
                 bg="#E91E63", fg="white",
-                font=("Arial", 12, "bold")).pack(pady=10)
+                font=("Arial", 17, "bold")).pack(pady=10)
 
         # Scrollable content
         canvas = tk.Canvas(right_panel, bg="#363636", highlightthickness=0)
@@ -482,7 +485,7 @@ class PaletteEditor:
 
         tk.Button(detect_frame, text="🔍 Detect Colors in Palette",
                  command=self.detect_and_populate_colors,
-                 bg="#2196F3", fg="white", font=("Arial", 10, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                  padx=15, pady=8).pack(fill=tk.X)
 
         # Info label
@@ -566,7 +569,7 @@ class PaletteEditor:
 
         tk.Button(target_frame, text="🎨 Pick Color",
                  command=self.choose_replacement_color,
-                 bg="#FF9800", fg="white", font=("Arial", 9, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                  padx=10, pady=6).pack(pady=5)
 
         # Tolerance
@@ -594,7 +597,7 @@ class PaletteEditor:
 
         tk.Button(apply_frame, text="✅ Apply Replacement",
                  command=self.apply_rgb_replacement,
-                 bg="#4CAF50", fg="white", font=("Arial", 11, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 11, "bold"),
                  padx=20, pady=10).pack(fill=tk.X)
         # Mouse wheel scroll
         canvas.bind_all("<MouseWheel>", self._on_mousewheel)
@@ -982,36 +985,60 @@ class PaletteEditor:
 
 
     def fill_enclosed_area(self, x, y):
+        """Fill area - applies to BASE image, not edit layer"""
+        # Work on the COMPOSITE image (base + edits merged)
         img_array = np.array(self.palette_image)
         h, w = img_array.shape[:2]
+        
         if x < 0 or x >= w or y < 0 or y >= h:
             return
+        
         target_color = tuple(img_array[y, x, :3])
         fill_color = self.draw_color
+        
         if target_color == fill_color:
             return
+        
+        # Don't fill pure white background
         if np.all(np.array(target_color) > 250):
             return
+        
         visited = np.zeros((h, w), dtype=bool)
         stack = [(x, y)]
         tolerance = 30
         pixels_filled = 0
+        
         while stack:
             cx, cy = stack.pop()
             if cx < 0 or cx >= w or cy < 0 or cy >= h:
                 continue
             if visited[cy, cx]:
                 continue
+            
             current_color = img_array[cy, cx, :3]
             color_diff = np.abs(current_color.astype(int) - np.array(target_color))
+            
             if not np.all(color_diff <= tolerance):
                 continue
+            
             visited[cy, cx] = True
             img_array[cy, cx, :3] = fill_color
             pixels_filled += 1
+            
             stack.extend([(cx+1, cy), (cx-1, cy), (cx, cy+1), (cx, cy-1)])
+        
         if pixels_filled > 0:
-            self.palette_image = Image.fromarray(img_array)
+            # CRITICAL FIX: Update BOTH base and composite
+            filled_image = Image.fromarray(img_array)
+            
+            # Method 1: Merge fill into base layer (makes it permanent)
+            self.original_palette = filled_image.convert('RGB')
+            
+            # Clear edit layer since we merged everything
+            self.edit_layer = Image.new('RGBA', self.original_palette.size, (0, 0, 0, 0))
+            
+            # Update composite
+            self.update_composite_image()
             self.display_canvas_image()
             self.save_to_history()
 
@@ -1205,7 +1232,7 @@ class BoundaryEditor:
 
         for text, tool, color in tools:
             btn = tk.Button(toolbar, text=text, command=lambda t=tool: self.select_tool(t),
-                        bg=color, fg="white", font=("Arial", 9, "bold"),
+                        bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                         padx=8, pady=5, relief=tk.RAISED)
             btn.pack(side=tk.LEFT, padx=2)
 
@@ -1219,7 +1246,7 @@ class BoundaryEditor:
                 font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
 
         tk.Scale(width_frame, from_=1, to=20, orient=tk.HORIZONTAL,
-                variable=self.line_width, bg="#363636", fg="white",
+                variable=self.line_width, bg="#E3F2FD", fg="Black",
                 length=120, highlightthickness=0).pack(side=tk.LEFT)
 
         ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
@@ -1272,7 +1299,7 @@ class BoundaryEditor:
 
         # Cancel button (right side)
         tk.Button(toolbar, text="❌ Cancel", command=self.window.destroy,
-                bg="#F44336", fg="white", font=("Arial", 10, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
                 padx=15, pady=5).pack(side=tk.RIGHT, padx=5)
 
         # Canvas
@@ -1295,15 +1322,15 @@ class BoundaryEditor:
         undo_frame.pack(side=tk.LEFT, padx=10, pady=5)
 
         tk.Button(undo_frame, text="↶ Undo", command=self.undo,
-                bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                 padx=10, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(undo_frame, text="↷ Redo", command=self.redo,
-                bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                 padx=10, pady=4).pack(side=tk.LEFT, padx=2)
 
-        self.history_label = tk.Label(undo_frame, text="1/1", bg="#363636",
-                                    fg="#00E676", font=("Arial", 9, "bold"))
+        self.history_label = tk.Label(undo_frame, text="1/1", bg="#E3F2FD",
+                                    fg="Black", font=("Arial", 9, "bold"))
         self.history_label.pack(side=tk.LEFT, padx=5)
 
         # RIGHT: Zoom + Save
@@ -1318,15 +1345,15 @@ class BoundaryEditor:
                 font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
 
         tk.Button(zoom_frame, text="🔍+", command=self.zoom_in,
-                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="🔍-", command=self.zoom_out,
-                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="1:1", command=self.zoom_reset,
-                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         self.zoom_label = tk.Label(zoom_frame, text="100%", bg="#363636",
@@ -1337,17 +1364,13 @@ class BoundaryEditor:
         save_frame = tk.Frame(right_controls, bg="#363636")
         save_frame.pack(side=tk.LEFT, padx=10)
 
-        tk.Button(save_frame, text="💾 Save to File", command=self.save_to_file,
-                bg="#2196F3", fg="white", font=("Arial", 9, "bold"),
-                padx=12, pady=5).pack(side=tk.LEFT, padx=2)
-
         tk.Button(save_frame, text="✅ Save Changes", command=self.save_changes,
-                bg="#4CAF50", fg="white", font=("Arial", 9, "bold"),
+                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
                 padx=12, pady=5).pack(side=tk.LEFT, padx=2)
 
         # Status
         self.status_bar = tk.Label(self.window, text="Tool: Brush",
-                                bg="#363636", fg="#00E676", font=("Arial", 9, "bold"),
+                                bg="#E3F2FD", font=("Arial", 9, "bold"),
                                 anchor=tk.W)
         self.status_bar.pack(fill=tk.X, side=tk.BOTTOM)
     
@@ -1810,21 +1833,23 @@ class LeafAnalysisTool:
         tk.Label(self.left_panel, text="Original Image", bg="#363636", fg="#00E676",
                 font=("Arial", 14, "bold")).pack(pady=10)
 
+        # BIGGER canvas frame - fill available space
         canvas_frame = tk.Frame(self.left_panel, bg="#363636")
-        canvas_frame.pack(padx=10, pady=5)
+        canvas_frame.pack(padx=10, pady=5, fill=tk.BOTH, expand=True)
 
         # ADD SCROLLBARS for panning
         v_scrollbar = tk.Scrollbar(canvas_frame, orient=tk.VERTICAL)
         h_scrollbar = tk.Scrollbar(canvas_frame, orient=tk.HORIZONTAL)
 
-        self.canvas = tk.Canvas(canvas_frame, bg="#1e1e1e", width=450, height=400,
+        # BIGGER canvas - no fixed size, fill container
+        self.canvas = tk.Canvas(canvas_frame, bg="#1e1e1e",
                             yscrollcommand=v_scrollbar.set,
                             xscrollcommand=h_scrollbar.set)
         
         v_scrollbar.config(command=self.canvas.yview)
         h_scrollbar.config(command=self.canvas.xview)
 
-        # Grid layout for scrollbars
+        # Grid layout
         self.canvas.grid(row=0, column=0, sticky="nsew")
         v_scrollbar.grid(row=0, column=1, sticky="ns")
         h_scrollbar.grid(row=1, column=0, sticky="ew")
@@ -1832,37 +1857,36 @@ class LeafAnalysisTool:
         canvas_frame.grid_rowconfigure(0, weight=1)
         canvas_frame.grid_columnconfigure(0, weight=1)
 
-        self.canvas.bind("<Button-1>", self.on_image_click)
+        self.canvas.bind("<Button-1>", self.on_canvas_press)
+        self.canvas.bind("<B1-Motion>", self.on_canvas_motion)
+        self.canvas.bind("<ButtonRelease-1>", self.on_canvas_release)
 
         # Mouse wheel zoom
         self.canvas.bind("<MouseWheel>", self.on_canvas_mousewheel)
         self.canvas.bind("<Button-4>", self.on_canvas_mousewheel)
         self.canvas.bind("<Button-5>", self.on_canvas_mousewheel)
-        
-        # NEW: Hand tool drag bindings
-        self.canvas.bind("<ButtonPress-1>", self.on_canvas_press)
-        self.canvas.bind("<B1-Motion>", self.on_canvas_motion)
-        self.canvas.bind("<ButtonRelease-1>", self.on_canvas_release)
 
+        # Zoom controls
         zoom_frame = tk.Frame(self.left_panel, bg="#363636")
         zoom_frame.pack(pady=5)
 
+        # Hand tool button
         self.hand_btn = tk.Button(zoom_frame, text="✋ Hand Tool", 
-                          command=self.toggle_hand_tool,
-                          bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
-                          padx=8, pady=4, relief=tk.RAISED)
+                                command=self.toggle_hand_tool,
+                                bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                                padx=8, pady=4, relief=tk.RAISED)
         self.hand_btn.pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="🔍+", command=self.zoom_in_btn,
-                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
+                bg="#009688", fg="white", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="🔍-", command=self.zoom_out_btn,
-                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
+                bg="#009688", fg="white", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="1:1", command=self.zoom_reset_btn,
-                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
+                bg="#009688", fg="white", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         self.zoom_label = tk.Label(self.left_panel, text="Zoom: 100%", bg="#363636",
@@ -1872,12 +1896,12 @@ class LeafAnalysisTool:
         button_frame = tk.Frame(self.left_panel, bg="#363636")
         button_frame.pack(pady=10)
 
-        tk.Button(button_frame, text="Scan", command=self.scan_leaf,
-                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
+        tk.Button(button_frame, text="📷 Scan", command=self.scan_leaf,
+                bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
                 padx=12, pady=6).pack(side=tk.LEFT, padx=5)
 
         tk.Button(button_frame, text="📂 Upload", command=self.upload_image,
-                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
+                bg="#2196F3", fg="white", font=("Arial", 10, "bold"),
                 padx=12, pady=6).pack(side=tk.LEFT, padx=5)
 
         self.rgb_label = tk.Label(self.left_panel, text="RGB: Not Selected", bg="#363636",
@@ -2147,7 +2171,7 @@ class LeafAnalysisTool:
         if self.original_image:
             img_copy = self.original_image.copy()
 
-            # Apply zoom
+            # Apply zoom to ORIGINAL size (no thumbnail)
             new_width = int(img_copy.width * self.zoom_level)
             new_height = int(img_copy.height * self.zoom_level)
             img_copy = img_copy.resize((new_width, new_height), Image.Resampling.LANCZOS)
@@ -2157,14 +2181,12 @@ class LeafAnalysisTool:
                 draw = ImageDraw.Draw(img_copy)
                 orig_x, orig_y = self.selected_point
 
-                # Scale point to zoomed coordinates
                 x_scaled = int(orig_x * self.zoom_level)
                 y_scaled = int(orig_y * self.zoom_level)
 
                 pointer_size = 12
                 line_width = 2
 
-                # Draw crosshair
                 draw.line(
                     [(x_scaled - pointer_size, y_scaled),
                     (x_scaled + pointer_size, y_scaled)],
@@ -2176,12 +2198,13 @@ class LeafAnalysisTool:
                     fill='red', width=line_width
                 )
 
-            # Display
+            # Display at ORIGINAL size
             self.display_image = img_copy
             self.photo_image = ImageTk.PhotoImage(img_copy)
 
             self.canvas.delete("all")
-            self.canvas.create_image(0, 0, anchor=tk.NW, image=self.photo_image)
+            # CENTER the image on canvas
+            self.canvas.create_image(new_width//2, new_height//2, image=self.photo_image)
             self.canvas.config(scrollregion=(0, 0, new_width, new_height))
 
             self.zoom_label.config(text=f"Zoom: {int(self.zoom_level * 100)}%")
@@ -2229,12 +2252,18 @@ class LeafAnalysisTool:
         canvas_x = self.canvas.canvasx(event.x)
         canvas_y = self.canvas.canvasy(event.y)
 
-        # Get display image dimensions
+        # Calculate image boundaries (centered)
         display_width = int(self.original_image.width * self.zoom_level)
         display_height = int(self.original_image.height * self.zoom_level)
+        
+        # Image is centered, so calculate offset
+        img_left = 0
+        img_top = 0
+        img_right = display_width
+        img_bottom = display_height
 
         # Check if click is within image bounds
-        if canvas_x < 0 or canvas_x >= display_width or canvas_y < 0 or canvas_y >= display_height:
+        if canvas_x < img_left or canvas_x >= img_right or canvas_y < img_top or canvas_y >= img_bottom:
             return
 
         # Convert to original image coordinates
@@ -2375,22 +2404,22 @@ class LeafAnalysisTool:
 
         tk.Button(btn_frame, text="✏️ Rename",
                  command=lambda: self.rename_palette_tab2(palette_id),
-                 bg="#03A9F4", fg="white", font=("Arial", 8, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 8, "bold"),
                  padx=6, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(btn_frame, text="🎨 Edit",
                  command=lambda: self.edit_palette_tab2(palette_id),
-                 bg="#FF9800", fg="white", font=("Arial", 8, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 8, "bold"),
                  padx=6, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(btn_frame, text="⬇ Download",
                  command=lambda: self.download_palette_tab2(palette_id),
-                 bg="#2196F3", fg="white", font=("Arial", 8, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 8, "bold"),
                  padx=6, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(btn_frame, text="🗑️ Delete",
                  command=lambda: self.delete_palette_tab2(palette_id),
-                 bg="#F44336", fg="white", font=("Arial", 8, "bold"),
+                 bg="#E3F2FD", fg="Black", font=("Arial", 8, "bold"),
                  padx=6, pady=4).pack(side=tk.LEFT, padx=2)
 
         self.palette_grid_col += 1
