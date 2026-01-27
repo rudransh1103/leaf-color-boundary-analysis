@@ -8,6 +8,29 @@ from datetime import datetime
 from copy import deepcopy
 import gc
 
+COLOR_SCHEME = {
+    # Backgrounds
+    'window_bg': '#F5F5F5',          # Light gray (main background)
+    'panel_bg': '#FFFFFF',           # White (panels)
+    'toolbar_bg': '#E8E8E8',         # Light gray (toolbars)
+    'canvas_bg': '#2D2D30',          # Dark gray (canvas area)
+    
+    # Accent colors (minimal use)
+    'primary': '#0078D4',            # Windows blue
+    'success': '#107C10',            # Green
+    'warning': '#FF8C00',            # Orange
+    'danger': '#D13438',             # Red
+    
+    # Text
+    'text_dark': '#1E1E1E',          # Almost black
+    'text_medium': '#616161',        # Gray
+    'text_light': '#A0A0A0',         # Light gray
+    'text_white': '#FFFFFF',         # White
+    
+    # Borders
+    'border': '#CCCCCC',             # Light border
+    'border_dark': '#999999',        # Medium border
+}
 
 class AutoSaveManager:
     """Manages automatic saving of all operations to a designated folder"""
@@ -175,6 +198,8 @@ class PaletteEditor:
     
         self.window.geometry("1400x850")
         self.window.configure(bg="#2b2b2b")
+        self.window.transient(parent)  # Stay on top of parent
+        self.window.focus_force()
         self.window.bind("<Configure>", self.on_window_resize)
         # Load saved size if exists
         if hasattr(PaletteEditor, 'saved_geometry'):
@@ -238,6 +263,13 @@ class PaletteEditor:
         self.setup_ui()
         self.update_composite_image()
         self.display_canvas_image()
+
+    def refocus_editor_window(self):
+        """Force focus back to editor after dialogs"""
+        self.window.lift()
+        self.window.focus_force()
+        self.canvas.focus_set()
+
     def _on_mousewheel(self, event):
         if event.delta:
             self.rgb_canvas.yview_scroll(int(-1 * (event.delta / 120)), "units")
@@ -258,8 +290,9 @@ class PaletteEditor:
         left_frame.pack(side=tk.LEFT, fill=tk.BOTH, expand=True, padx=(0, 5))
 
         # Toolbar
-        toolbar = tk.Frame(left_frame, bg="#363636", relief=tk.RAISED, bd=2)
+        toolbar = tk.Frame(left_frame, bg=COLOR_SCHEME['panel_bg'], relief=tk.FLAT, bd=0)
         toolbar.pack(fill=tk.X, pady=(0, 10))
+        tk.Frame(toolbar, bg=COLOR_SCHEME['border'], height=1).pack(side=tk.BOTTOM, fill=tk.X)
 
         tk.Label(toolbar, text="Tools:", bg="#363636", fg="#FFD700",
                 font=("Arial", 11, "bold")).pack(side=tk.LEFT, padx=10)
@@ -670,11 +703,16 @@ class PaletteEditor:
             self.source_rgb_label.config(text=f"{len(selections)} colors ({total_pixels:,}px)")
 
     def choose_replacement_color(self):
-        color = colorchooser.askcolor(title="Choose Replacement Color")
+        self.window.lift()
+        color = colorchooser.askcolor(
+            title="Choose Replacement Color",
+            parent=self.window
+        )
         if color[0]:
             self.replacement_rgb = tuple(int(c) for c in color[0])
             self.target_color_display.config(bg=color[1])
             self.target_rgb_label.config(text=f"RGB{self.replacement_rgb}")
+        self.window.after(100, self.refocus_editor_window)
 
     def apply_rgb_replacement(self):
         """OPTIMIZED AND STABILIZED RGB replacement"""
@@ -790,9 +828,8 @@ class PaletteEditor:
 
             progress_window.destroy()
 
-            messagebox.showinfo("Success", 
-                              f"✅ {total_pixels_changed:,} pixels changed!\n"
-                              f"To: RGB{self.replacement_rgb}")
+            self.info_label.config(
+                text=f"✅ SUCCESS! {total_pixels_changed:,} pixels replaced → RGB{self.replacement_rgb}",fg="#4CAF50")
 
             self.selected_rgb_to_replace = None
             self.replacement_rgb = None
@@ -808,10 +845,15 @@ class PaletteEditor:
         self.update_status_bar()
 
     def choose_color(self, event=None):
-        color = colorchooser.askcolor(initialcolor=self.draw_color)
+        self.window.lift()
+        color = colorchooser.askcolor(
+            initialcolor=self.draw_color,
+            parent=self.window
+        )
         if color[0]:
             self.draw_color = tuple(int(c) for c in color[0])
             self.color_display.config(bg=color[1])
+        self.window.after(100, self.refocus_editor_window)
 
     def set_preset_color(self, color_hex):
         color_hex = color_hex.lstrip('#')
@@ -1179,6 +1221,9 @@ class BoundaryEditor:
         self.window.minsize(900, 600)
         self.window.resizable(True, True)
         self.window.configure(bg="#2b2b2b")
+        self.window.configure(bg=COLOR_SCHEME['window_bg'])
+        self.window.transient(parent)
+        self.window.focus_force()
         self.window.bind("<Configure>", self.on_window_resize)
         if hasattr(BoundaryEditor, 'saved_geometry'):
             self.window.geometry(BoundaryEditor.saved_geometry)
@@ -1213,74 +1258,101 @@ class BoundaryEditor:
         self.setup_ui()
         self.display_canvas_image()
 
+    def refocus_editor_window(self):
+        """Force focus back to editor after dialogs"""
+        self.window.lift()
+        self.window.focus_force()
+        self.canvas.focus_set()
+
     def setup_ui(self):
-        # Toolbar
-        toolbar = tk.Frame(self.window, bg="#363636", relief=tk.RAISED, bd=2)
+        # Professional toolbar
+        toolbar = tk.Frame(self.window, bg=COLOR_SCHEME['panel_bg'], relief=tk.FLAT, bd=0)
         toolbar.pack(fill=tk.X, pady=(0, 10))
 
-        tk.Label(toolbar, text="Drawing Tools:", bg="#363636", fg="#FFD700",
-                font=("Arial", 11, "bold")).pack(side=tk.LEFT, padx=10)
+        # Add bottom border
+        tk.Frame(toolbar, bg=COLOR_SCHEME['border'], height=1).pack(side=tk.BOTTOM, fill=tk.X)
+
+        # Toolbar content container
+        toolbar_content = tk.Frame(toolbar, bg=COLOR_SCHEME['panel_bg'])
+        toolbar_content.pack(fill=tk.BOTH, padx=10, pady=8)
+
+        tk.Label(toolbar_content, text="Tools:", bg=COLOR_SCHEME['panel_bg'], 
+                fg=COLOR_SCHEME['text_dark'],
+                font=("Segoe UI", 10, "bold")).pack(side=tk.LEFT, padx=10)
 
         # Tools
         tools = [
-            ("🖌️ Brush", "brush", "#4CAF50"),
-            ("📏 Line", "line", "#2196F3"),
-            ("⭕ Circle", "circle", "#FF9800"),
-            ("▭ Rectangle", "rectangle", "#9C27B0"),
-            ("🧹 Eraser", "eraser", "#F44336")
+            ("🖌️  Brush", "brush"),
+            ("📏  Line", "line"),
+            ("⭕  Circle", "circle"),
+            ("▭  Rectangle", "rectangle"),
+            ("🧹  Eraser", "eraser")
         ]
 
-        for text, tool, color in tools:
-            btn = tk.Button(toolbar, text=text, command=lambda t=tool: self.select_tool(t),
-                        bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
-                        padx=8, pady=5, relief=tk.RAISED)
+        for text, tool in tools:
+            btn = tk.Button(toolbar_content, text=text, 
+                        command=lambda t=tool: self.select_tool(t),
+                        bg=COLOR_SCHEME['panel_bg'], 
+                        fg=COLOR_SCHEME['text_dark'], 
+                        font=("Segoe UI", 9), 
+                        relief=tk.FLAT, bd=1,
+                        padx=12, pady=6, cursor="hand2",
+                        highlightthickness=1, 
+                        highlightbackground=COLOR_SCHEME['border'],
+                        activebackground=COLOR_SCHEME['toolbar_bg'])
             btn.pack(side=tk.LEFT, padx=2)
 
         ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
 
         # Line width control
-        width_frame = tk.Frame(toolbar, bg="#363636")
+        ttk.Separator(toolbar_content, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
+
+        width_frame = tk.Frame(toolbar_content, bg=COLOR_SCHEME['panel_bg'])
         width_frame.pack(side=tk.LEFT, padx=10)
 
-        tk.Label(width_frame, text="Width:", bg="#363636", fg="white",
-                font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
+        tk.Label(width_frame, text="Width:", bg=COLOR_SCHEME['panel_bg'], 
+                fg=COLOR_SCHEME['text_dark'],
+                font=("Segoe UI", 9)).pack(side=tk.LEFT, padx=5)
 
         tk.Scale(width_frame, from_=1, to=20, orient=tk.HORIZONTAL,
-                variable=self.line_width, bg="#E3F2FD", fg="Black",
-                length=120, highlightthickness=0).pack(side=tk.LEFT)
+                variable=self.line_width, bg=COLOR_SCHEME['panel_bg'], 
+                fg=COLOR_SCHEME['text_dark'],
+                length=120, highlightthickness=0, 
+                troughcolor=COLOR_SCHEME['toolbar_bg']).pack(side=tk.LEFT)
 
         ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
 
         # Color picker
-        color_frame = tk.Frame(toolbar, bg="#363636")
+        ttk.Separator(toolbar_content, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
+
+        color_frame = tk.Frame(toolbar_content, bg=COLOR_SCHEME['panel_bg'])
         color_frame.pack(side=tk.LEFT, padx=5)
 
-        tk.Label(color_frame, text="Color:", bg="#363636", fg="white",
-                font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
+        tk.Label(color_frame, text="Color:", bg=COLOR_SCHEME['panel_bg'], 
+                fg=COLOR_SCHEME['text_dark'],
+                font=("Segoe UI", 9)).pack(side=tk.LEFT, padx=5)
 
-        self.color_display = tk.Canvas(color_frame, width=30, height=25, 
-                                    bg="#000000", relief=tk.SUNKEN, bd=2, cursor="hand2")
+        self.color_display = tk.Canvas(color_frame, width=30, height=25, bg="#000000", relief=tk.FLAT, bd=1, cursor="hand2", highlightthickness=1, highlightbackground=COLOR_SCHEME['border'])
         self.color_display.pack(side=tk.LEFT)
         self.color_display.bind("<Button-1>", self.choose_color)
 
         # Preset colors
-        preset_colors = [
-            ("#000000", "Black")
-        ]
+        preset_colors = [("#000000", "Black")]
 
         for color_hex, name in preset_colors:
             preset_btn = tk.Button(color_frame, bg=color_hex, width=2, height=1,
-                                relief=tk.RAISED, bd=2,
+                                relief=tk.FLAT, bd=1, cursor="hand2",
+                                highlightthickness=1,
+                                highlightbackground=COLOR_SCHEME['border'],
                                 command=lambda c=color_hex: self.set_preset_color(c))
-            preset_btn.pack(side=tk.LEFT, padx=1)
+            preset_btn.pack(side=tk.LEFT, padx=2)
 
         ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
 
         # DROPDOWN: Edit Options
-        edit_menu_btn = tk.Menubutton(toolbar, text="⚙️ Edit Options ▼", 
-                                    bg="#673AB7", fg="white", 
-                                    font=("Arial", 9, "bold"),
-                                    relief=tk.RAISED, padx=10, pady=5)
+        ttk.Separator(toolbar_content, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
+
+        edit_menu_btn = tk.Menubutton(toolbar_content, text="⚙️  Edit Options  ▼", bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'], font=("Segoe UI", 9),relief=tk.FLAT, bd=1, padx=12, pady=6, cursor="hand2", highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],activebackground=COLOR_SCHEME['toolbar_bg'])
         edit_menu_btn.pack(side=tk.LEFT, padx=5)
 
         edit_menu = tk.Menu(edit_menu_btn, tearoff=0, bg="#f0f0f0", font=("Arial", 9))
@@ -1298,15 +1370,18 @@ class BoundaryEditor:
         ttk.Separator(toolbar, orient='vertical').pack(side=tk.LEFT, fill=tk.Y, padx=10)
 
         # Cancel button (right side)
-        tk.Button(toolbar, text="❌ Cancel", command=self.window.destroy,
-                bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
-                padx=15, pady=5).pack(side=tk.RIGHT, padx=5)
+        tk.Button(toolbar_content, text="✕  Cancel", command=self.window.destroy,
+                bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'], 
+                font=("Segoe UI", 9),
+                relief=tk.FLAT, bd=1, padx=15, pady=6, cursor="hand2",
+                highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],
+                activebackground=COLOR_SCHEME['toolbar_bg']).pack(side=tk.RIGHT, padx=5)
 
         # Canvas
-        canvas_frame = tk.Frame(self.window, bg="#1e1e1e", relief=tk.SUNKEN, bd=3)
+        canvas_frame = tk.Frame(self.window, bg=COLOR_SCHEME['canvas_bg'], relief=tk.FLAT, bd=1, highlightthickness=1, highlightbackground=COLOR_SCHEME['border'])
         canvas_frame.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
-        self.canvas = tk.Canvas(canvas_frame, bg="#1e1e1e", cursor="crosshair")
+        self.canvas = tk.Canvas(canvas_frame, bg=COLOR_SCHEME['canvas_bg'], cursor="crosshair")
         self.canvas.pack(fill=tk.BOTH, expand=True)
 
         self.canvas.bind("<Button-1>", self.on_mouse_down)
@@ -1314,23 +1389,38 @@ class BoundaryEditor:
         self.canvas.bind("<ButtonRelease-1>", self.on_mouse_up)
 
         # Bottom bar
-        bottom_bar = tk.Frame(self.window, bg="#363636", relief=tk.RAISED, bd=2)
+        bottom_bar = tk.Frame(self.window, bg=COLOR_SCHEME['panel_bg'], relief=tk.FLAT, bd=0)
         bottom_bar.pack(fill=tk.X, pady=(10, 0))
 
+# Add top border
+        tk.Frame(bottom_bar, bg=COLOR_SCHEME['border'], height=1).pack(side=tk.TOP, fill=tk.X)
+
         # LEFT: Undo/Redo
-        undo_frame = tk.Frame(bottom_bar, bg="#363636")
-        undo_frame.pack(side=tk.LEFT, padx=10, pady=5)
+        undo_frame = tk.Frame(bottom_bar, bg=COLOR_SCHEME['panel_bg'])
+        undo_frame.pack(side=tk.LEFT, padx=10, pady=8)
 
-        tk.Button(undo_frame, text="↶ Undo", command=self.undo,
-                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
-                padx=10, pady=4).pack(side=tk.LEFT, padx=2)
+        tk.Label(undo_frame, text="History:", bg=COLOR_SCHEME['panel_bg'], 
+                fg=COLOR_SCHEME['text_dark'],
+                font=("Segoe UI", 9)).pack(side=tk.LEFT, padx=5)
 
-        tk.Button(undo_frame, text="↷ Redo", command=self.redo,
-                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
-                padx=10, pady=4).pack(side=tk.LEFT, padx=2)
+        tk.Button(undo_frame, text="↶  Undo", command=self.undo,
+                bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'], 
+                font=("Segoe UI", 9),
+                relief=tk.FLAT, bd=1, padx=10, pady=4, cursor="hand2",
+                highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],
+                activebackground=COLOR_SCHEME['toolbar_bg']).pack(side=tk.LEFT, padx=2)
 
-        self.history_label = tk.Label(undo_frame, text="1/1", bg="#E3F2FD",
-                                    fg="Black", font=("Arial", 9, "bold"))
+        tk.Button(undo_frame, text="↷  Redo", command=self.redo,
+                bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'], 
+                font=("Segoe UI", 9),
+                relief=tk.FLAT, bd=1, padx=10, pady=4, cursor="hand2",
+                highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],
+                activebackground=COLOR_SCHEME['toolbar_bg']).pack(side=tk.LEFT, padx=2)
+
+        self.history_label = tk.Label(undo_frame, text="1/1", 
+                                    bg=COLOR_SCHEME['panel_bg'],
+                                    fg=COLOR_SCHEME['text_medium'], 
+                                    font=("Segoe UI", 9))
         self.history_label.pack(side=tk.LEFT, padx=5)
 
         # RIGHT: Zoom + Save
@@ -1338,40 +1428,56 @@ class BoundaryEditor:
         right_controls.pack(side=tk.RIGHT, padx=10, pady=5)
 
         # Zoom controls
-        zoom_frame = tk.Frame(right_controls, bg="#363636")
+        zoom_frame = tk.Frame(right_controls, bg=COLOR_SCHEME['panel_bg'])
         zoom_frame.pack(side=tk.LEFT, padx=10)
 
-        tk.Label(zoom_frame, text="Zoom:", bg="#363636", fg="#FFD700",
-                font=("Arial", 9, "bold")).pack(side=tk.LEFT, padx=5)
+        tk.Label(zoom_frame, text="Zoom:", bg=COLOR_SCHEME['panel_bg'], 
+                fg=COLOR_SCHEME['text_dark'],
+                font=("Segoe UI", 9)).pack(side=tk.LEFT, padx=5)
 
         tk.Button(zoom_frame, text="🔍+", command=self.zoom_in,
-                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
-                padx=8, pady=4).pack(side=tk.LEFT, padx=2)
+                bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'], 
+                font=("Segoe UI", 9),
+                relief=tk.FLAT, bd=1, padx=8, pady=4, cursor="hand2",
+                highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],
+                activebackground=COLOR_SCHEME['toolbar_bg']).pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="🔍-", command=self.zoom_out,
-                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
-                padx=8, pady=4).pack(side=tk.LEFT, padx=2)
+                bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'], 
+                font=("Segoe UI", 9),
+                relief=tk.FLAT, bd=1, padx=8, pady=4, cursor="hand2",
+                highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],
+                activebackground=COLOR_SCHEME['toolbar_bg']).pack(side=tk.LEFT, padx=2)
 
-        tk.Button(zoom_frame, text="1:1", command=self.zoom_reset,
-                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
-                padx=8, pady=4).pack(side=tk.LEFT, padx=2)
+        tk.Button(zoom_frame, text="1:1", command=self.zoom_reset, 
+                  bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'], 
+                  font=("Segoe UI", 9),
+                  relief=tk.FLAT, bd=1, padx=8, pady=4, cursor="hand2",
+                  highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],
+                  activebackground=COLOR_SCHEME['toolbar_bg']).pack(side=tk.LEFT, padx=2)
 
-        self.zoom_label = tk.Label(zoom_frame, text="100%", bg="#363636",
-                                fg="#00E676", font=("Arial", 9, "bold"))
+        self.zoom_label = tk.Label(zoom_frame, text="100%", 
+                                   bg=COLOR_SCHEME['panel_bg'],
+                                   fg=COLOR_SCHEME['text_medium'], 
+                                   font=("Segoe UI", 9))
         self.zoom_label.pack(side=tk.LEFT, padx=5)
 
         # Save buttons
         save_frame = tk.Frame(right_controls, bg="#363636")
         save_frame.pack(side=tk.LEFT, padx=10)
 
-        tk.Button(save_frame, text="✅ Save Changes", command=self.save_changes,
-                bg="#E3F2FD", fg="Black", font=("Arial", 9, "bold"),
-                padx=12, pady=5).pack(side=tk.LEFT, padx=2)
+        tk.Button(save_frame, text="✓  Save Changes", command=self.save_changes,
+                bg=COLOR_SCHEME['primary'], fg=COLOR_SCHEME['text_white'], 
+                font=("Segoe UI", 9),
+                relief=tk.FLAT, padx=20, pady=6, cursor="hand2",
+                activebackground='#005A9E').pack(side=tk.LEFT, padx=2)
 
         # Status
-        self.status_bar = tk.Label(self.window, text="Tool: Brush",
-                                bg="#E3F2FD", font=("Arial", 9, "bold"),
-                                anchor=tk.W)
+        self.status_bar = tk.Label(self.window, text="Tool: Brush", 
+                                   bg=COLOR_SCHEME['toolbar_bg'], 
+                                   fg=COLOR_SCHEME['text_medium'],
+                                   font=("Segoe UI", 9),
+                                   anchor=tk.W, padx=10, pady=4)
         self.status_bar.pack(fill=tk.X, side=tk.BOTTOM)
     
     def on_window_resize(self, event):
@@ -1383,10 +1489,15 @@ class BoundaryEditor:
         self.status_bar.config(text=f"Tool: {tool.capitalize()}")
 
     def choose_color(self, event=None):
-        color = colorchooser.askcolor(initialcolor=self.draw_color)
+        self.window.lift()
+        color = colorchooser.askcolor(
+            initialcolor=self.draw_color,
+            parent=self.window
+        )
         if color[0]:
             self.draw_color = tuple(int(c) for c in color[0])
             self.color_display.config(bg=color[1])
+        self.window.after(100, self.refocus_editor_window)
 
     def set_preset_color(self, color_hex):
         color_hex = color_hex.lstrip('#')
@@ -1727,7 +1838,7 @@ class LeafAnalysisTool:
         self.root = root
         self.root.title("RED")
         self.root.geometry("1600x900")
-        self.root.configure(bg="#2b2b2b")
+        self.root.configure(bg=COLOR_SCHEME['window_bg'])
 
         self.auto_save_manager = AutoSaveManager()
 
@@ -1758,35 +1869,62 @@ class LeafAnalysisTool:
         self.setup_ui()
 
     def setup_ui(self):
-        # Top menu bar
-        menu_bar = tk.Frame(self.root, bg="#1565C0", relief=tk.RAISED, bd=2)
+        # Professional top menu bar
+        menu_bar = tk.Frame(self.root, bg=COLOR_SCHEME['panel_bg'], 
+                        relief=tk.FLAT, bd=0, height=45)
         menu_bar.pack(fill=tk.X, side=tk.TOP)
 
-        tk.Button(menu_bar, text="📁 Setup Auto-Save Folder",
-                 command=self.setup_auto_save,
-                 bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
-                 padx=15, pady=8).pack(side=tk.LEFT, padx=10, pady=5)
+        # Add subtle bottom border
+        border = tk.Frame(menu_bar, bg=COLOR_SCHEME['border'], height=1)
+        border.pack(side=tk.BOTTOM, fill=tk.X)
 
-        tk.Button(menu_bar, text="🔄 Change Save Folder",
-                 command=self.change_save_folder,
-                 bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
-                 padx=15, pady=8).pack(side=tk.LEFT, padx=5, pady=5)
+        # Button container
+        btn_container = tk.Frame(menu_bar, bg=COLOR_SCHEME['panel_bg'])
+        btn_container.pack(fill=tk.BOTH, expand=True, padx=10, pady=8)
 
-        tk.Button(menu_bar, text="📂 Open Save Folder",
-                 command=self.open_save_folder,
-                 bg="#E3F2FD", fg="Black", font=("Arial", 10, "bold"),
-                 padx=15, pady=8).pack(side=tk.LEFT, padx=5, pady=5)
+        # Professional buttons with icons (text-based)
+        tk.Button(btn_container, text="📁  Setup Auto-Save",
+                command=self.setup_auto_save,
+                bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'],
+                font=("Segoe UI", 9), relief=tk.FLAT, bd=1,
+                padx=15, pady=6, cursor="hand2",
+                highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],
+                activebackground=COLOR_SCHEME['toolbar_bg']
+        ).pack(side=tk.LEFT, padx=3)
 
-        self.auto_save_status_label = tk.Label(menu_bar, 
-                                               text=self.auto_save_manager.get_status(),
-                                               bg="#1565C0", fg="#FFD700",
-                                               font=("Arial", 11, "bold"))
-        self.auto_save_status_label.pack(side=tk.RIGHT, padx=20, pady=5)
+        tk.Button(btn_container, text="🔄  Change Folder",
+                command=self.change_save_folder,
+                bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'],
+                font=("Segoe UI", 9), relief=tk.FLAT, bd=1,
+                padx=15, pady=6, cursor="hand2",
+                highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],
+                activebackground=COLOR_SCHEME['toolbar_bg']
+        ).pack(side=tk.LEFT, padx=3)
+
+        tk.Button(btn_container, text="📂  Open Folder",
+                command=self.open_save_folder,
+                bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'],
+                font=("Segoe UI", 9), relief=tk.FLAT, bd=1,
+                padx=15, pady=6, cursor="hand2",
+                highlightthickness=1, highlightbackground=COLOR_SCHEME['border'],
+                activebackground=COLOR_SCHEME['toolbar_bg']
+        ).pack(side=tk.LEFT, padx=3)
+
+        # Status label (right side)
+        self.auto_save_status_label = tk.Label(btn_container, 
+                                            text=self.auto_save_manager.get_status(),
+                                            bg=COLOR_SCHEME['panel_bg'], 
+                                            fg=COLOR_SCHEME['text_medium'],
+                                            font=("Segoe UI", 9))
+        self.auto_save_status_label.pack(side=tk.RIGHT, padx=10)
+        menu_bar.pack(fill=tk.X, side=tk.TOP)
 
         main_container = tk.Frame(self.root, bg="#2b2b2b")
         main_container.pack(fill=tk.BOTH, expand=True, padx=10, pady=10)
 
-        self.left_panel = tk.Frame(main_container, bg="#363636", relief=tk.RAISED, bd=2, width=500)
+        self.left_panel = tk.Frame(main_container, bg=COLOR_SCHEME['panel_bg'], 
+                          relief=tk.FLAT, bd=1, width=500,
+                          highlightthickness=1, highlightbackground=COLOR_SCHEME['border'])
         self.left_panel.pack(side=tk.LEFT, fill=tk.BOTH, expand=False, padx=5)
         self.left_panel.pack_propagate(False)
 
@@ -1799,7 +1937,18 @@ class LeafAnalysisTool:
         self.notebook.pack(fill=tk.BOTH, expand=True)
 
         style = ttk.Style()
-        style.configure('TNotebook.Tab', padding=[20, 10], font=('Arial', 11, 'bold'))
+        style.theme_use('clam')  # Use clean theme
+        style.configure('TNotebook', background=COLOR_SCHEME['window_bg'], borderwidth=0)
+        style.configure('TNotebook.Tab', 
+                    background=COLOR_SCHEME['toolbar_bg'],
+                    foreground=COLOR_SCHEME['text_dark'],
+                    padding=[20, 10], 
+                    font=('Segoe UI', 10),
+                    borderwidth=0)
+        style.map('TNotebook.Tab',
+                background=[('selected', COLOR_SCHEME['panel_bg'])],
+                foreground=[('selected', COLOR_SCHEME['primary'])],
+                expand=[('selected', [1, 1, 1, 0])])
 
         self.tab1 = tk.Frame(self.notebook, bg="#363636")
         self.tab2 = tk.Frame(self.notebook, bg="#363636")
@@ -1830,8 +1979,9 @@ class LeafAnalysisTool:
             messagebox.showwarning("No Folder", "Please setup auto-save folder first!")
 
     def setup_shared_left_panel(self):
-        tk.Label(self.left_panel, text="Original Image", bg="#363636", fg="#00E676",
-                font=("Arial", 14, "bold")).pack(pady=10)
+        tk.Label(self.left_panel, text="Original Image", 
+        bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'],
+        font=("Segoe UI", 11, "bold")).pack(pady=10)
 
         # BIGGER canvas frame - fill available space
         canvas_frame = tk.Frame(self.left_panel, bg="#363636")
@@ -1873,43 +2023,47 @@ class LeafAnalysisTool:
         # Hand tool button
         self.hand_btn = tk.Button(zoom_frame, text="✋ Hand Tool", 
                                 command=self.toggle_hand_tool,
-                                bg="#607D8B", fg="white", font=("Arial", 9, "bold"),
+                                bg="#607D8B", fg="Black", font=("Arial", 9, "bold"),
                                 padx=8, pady=4, relief=tk.RAISED)
         self.hand_btn.pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="🔍+", command=self.zoom_in_btn,
-                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                bg="#009688", fg="Black", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="🔍-", command=self.zoom_out_btn,
-                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                bg="#009688", fg="Black", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
         tk.Button(zoom_frame, text="1:1", command=self.zoom_reset_btn,
-                bg="#009688", fg="white", font=("Arial", 9, "bold"),
+                bg="#009688", fg="Black", font=("Arial", 9, "bold"),
                 padx=8, pady=4).pack(side=tk.LEFT, padx=2)
 
-        self.zoom_label = tk.Label(self.left_panel, text="Zoom: 100%", bg="#363636",
-                                fg="#00E676", font=("Arial", 10, "bold"))
+        self.zoom_label = tk.Label(self.left_panel, text="Zoom: 100%", bg=COLOR_SCHEME['panel_bg'],fg=COLOR_SCHEME['text_medium'], font=("Segoe UI", 9))
+                        
         self.zoom_label.pack(pady=2)
 
         button_frame = tk.Frame(self.left_panel, bg="#363636")
         button_frame.pack(pady=10)
 
-        tk.Button(button_frame, text="📷 Scan", command=self.scan_leaf,
-                bg="#4CAF50", fg="white", font=("Arial", 10, "bold"),
-                padx=12, pady=6).pack(side=tk.LEFT, padx=5)
+        tk.Button(button_frame, text="📷  Scan", command=self.scan_leaf,
+                bg=COLOR_SCHEME['primary'], fg=COLOR_SCHEME['text_dark'], 
+                font=("Segoe UI", 9), relief=tk.FLAT,
+                padx=20, pady=8, cursor="hand2",
+                activebackground='#005A9E').pack(side=tk.LEFT, padx=5)
 
-        tk.Button(button_frame, text="📂 Upload", command=self.upload_image,
-                bg="#2196F3", fg="white", font=("Arial", 10, "bold"),
-                padx=12, pady=6).pack(side=tk.LEFT, padx=5)
+        tk.Button(button_frame, text="📁  Upload", command=self.upload_image,
+                bg=COLOR_SCHEME['primary'], fg=COLOR_SCHEME['text_dark'], 
+                font=("Segoe UI", 9), relief=tk.FLAT,
+                padx=20, pady=8, cursor="hand2",
+                activebackground='#005A9E').pack(side=tk.LEFT, padx=5)
 
-        self.rgb_label = tk.Label(self.left_panel, text="RGB: Not Selected", bg="#363636",
-                                fg="#FFD700", font=("Arial", 11, "bold"))
+        self.rgb_label = tk.Label(self.left_panel, text="RGB: Not Selected", bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_dark'], font=("Segoe UI", 10))
+                                        
         self.rgb_label.pack(pady=3)
 
-        self.point_label = tk.Label(self.left_panel, text="Point: Not Selected", bg="#363636",
-                                fg="#00E676", font=("Arial", 10, "bold"))
+        self.point_label = tk.Label(self.left_panel, text="Point: Not Selected", bg=COLOR_SCHEME['panel_bg'], fg=COLOR_SCHEME['text_medium'], font=("Segoe UI", 9))
+                                             
         self.point_label.pack(pady=2)
 
     def on_canvas_mousewheel(self, event):
